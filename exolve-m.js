@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.74.8, November 10, 2026';
+  this.VERSION = 'Exolve v1.74.9, November 22, 2026';
   this.id = '';
 
   /**
@@ -8010,13 +8010,6 @@ Exolve.prototype.updateClueState =
     numFilled++;
     if (gridCell.prefill) {
       numPrefilled++;
-    }
-  }
-  for (const ci of cis) {
-    const theClue = this.clues[ci];
-    if (!theClue.clueTR) {
-      numFilled = 0;
-      break;
     }
   }
   if (forceSolved) {
