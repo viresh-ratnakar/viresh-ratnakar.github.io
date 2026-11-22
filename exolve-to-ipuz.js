@@ -35,7 +35,7 @@ function exolveToIpuzAddClue(xlvp, ci, cluesArray) {
     label: clue.displayLabel,
     clue: xlvp.formatClue(clue.clue, false, /* deprecated */ true, false),
   };
-  if (clue.childrenClueIndices.length > 0) {
+  if (clue.childrenClueIndices && clue.childrenClueIndices.length > 0) {
     ipuzClue.continued = [];
     for (const chi of clue.childrenClueIndices) {
       const chClue = xlvp.clues[chi];
