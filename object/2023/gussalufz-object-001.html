@@ -12,9 +12,9 @@ function customizeExolve(puz) {
   if (window === window.parent) {
     return;
   }
-  /** In an iframe, remove title/setter unless printing */
-  document.getElementById(puz.prefix + '-title').classList.add('xlv-only-print');
-  document.getElementById(puz.prefix + '-setter').classList.add('xlv-only-print');
+  /** In an iframe, remove title */
+  document.getElementById(puz.prefix + '-title').style.display = 'none';
+  document.getElementById(puz.prefix + '-setter').style.display = 'none';
 }
 createExolve(`
 exolve-begin
@@ -24,13 +24,13 @@ exolve-begin
   exolve-title: Object Crossword 001
   exolve-setter: Gussalufz
   exolve-copyright: 2023 Viresh Ratnakar
+  exolve-option: scale-up-grid:always
   exolve-maker: 
     Software: <a target="_blank" href="http://exet.app">Exet</a><br>
     Version: v0.78 January 16, 2023<br>
     Lexicon: ukacd18-lufz-v0.05<br>
     Timestamp: Sat Mar 11 2023 18:12:11 GMT-0800 (Pacific Standard Time)<br>
   exolve-nina: blue r8c1 r8c3 r8c7 r8c8 r8c9 r8c13 r8c15 r6c3 r6c5 r6c7 r6c11
-  exolve-option: webifi
   exolve-explanations:
     <b>Notes</b>
 

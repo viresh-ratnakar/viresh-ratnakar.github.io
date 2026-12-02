@@ -12,18 +12,19 @@ function customizeExolve(puz) {
   if (window === window.parent) {
     return;
   }
-  /** In an iframe, remove title/setter unless printing */
-  document.getElementById(puz.prefix + '-title').classList.add('xlv-only-print');
-  document.getElementById(puz.prefix + '-setter').classList.add('xlv-only-print');
+  /** In an iframe, remove title */
+  document.getElementById(puz.prefix + '-title').style.display = 'none';
+  document.getElementById(puz.prefix + '-setter').style.display = 'none';
 }
 createExolve(`
 exolve-begin
   exolve-id: gussalufz-object-003
   exolve-width: 15
   exolve-height: 15
-  exolve-title: Object Crossword: Kalaa-Kali
+  exolve-title: Object Crossword 003
   exolve-setter: Gussalufz
-  exolve-copyright: Viresh Ratnakar
+  exolve-copyright: 2023 Viresh Ratnakar
+  exolve-option: scale-up-grid:always
   exolve-maker: 
     Software: <a target="_blank" href="https://exet.app">Exet</a><br>
     Version: v0.78 January 16, 2023<br>
@@ -31,40 +32,31 @@ exolve-begin
     Timestamp: Thu Apr 27 2023 19:30:50 GMT-0700 (Pacific Daylight Time)<br>
   exolve-language: en Latin 1
   exolve-nina: blue r13c8 r11c8 r9c8 r7c8 r5c8 r3c8
-  exolve-option: webifi
   exolve-explanations:
     <b>Notes</b>
 
 <p>
-This crossword's theme is "Art and Beauty"—several clue surfaces and solution
-entries are about movies, music, literature, beauty, and even beauty products!
+Just like the magazine issue, this crossword is themed
+around beauty and beauty products.
 </p>
 
 <p>
-A "Tagore heroine"
-makes an appearance in the surface reading of 13A (mapping to <i>Charulata</i>
-in the wordplay) and "Padukone's film" shows up in the surface reading of 5D.
-CAMERAS (28A), CINEMATIC (13D, and "filmy" in its surface) are movie-related
-solution entries, while TONAL (24A) is music-related.
+BEAUTY can be seen as a nina running down the middle
+column. Several thematic words can be seen as solution 
+entries: ACETONE (1A)—which is excellent at removing 
+NAIL (14) PAINT (7D), NOSE (17A), FOUNDATION (18A), 
+EYELINERS (27A), POWDER (21D), and LASER (25D).
 </p>
 
 <p>
-BEAUTY can be seen as a nina running down the middle column. The NOSE
-(the frontline of beauty!) can be seen as the solution to 17A.
-A bagful of beauty products also appear as solution entries:
-ACETONE (1A)—which is excellent at removing NAIL (14) PAINT (7D),
-FOUNDATION (18A), EYELINERS (27A, and "Kajal" in its surface),
-POWDER (21D), and even LASER (25D).
+A bit tangentially, one can say that even CINEMATIC 
+(13D), PARTYING (16D), TREND (26A), and CAMERAS (28A)
+are thematic.
 </p>
 
 <p>
-A bit tangentially, one can say that even
-PARTYING (16D) and TREND (26A) are thematic.
-</p>
-
-<p>
-And, rather more tangentially, RHEUM (23D), can be construed to be thematic,
-given that it's an anti-hero for facial make-up!
+And, extremely tangentially, RHEUM (23D), is an
+anti-hero for facial make-up!
 </p>
 
 <p><b>Concise solution annotations</b></p>
