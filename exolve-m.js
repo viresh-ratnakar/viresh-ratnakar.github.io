@@ -10497,12 +10497,11 @@ Exolve.prototype.printCrosswordAsHtml = function() {
   const htmlPrefix = this.prefix + '-print-html';
   const clone = this.frame.cloneNode(true);
 
-  // Capture the grid SVG (with ninas, colours, and inksaver shading) and its
-  // scaled print dimensions while print styles are active on this.frame.
+  // Capture the grid's scaled print dimensions while print styles are active
+  // on this.frame.
   const svgRect = this.svg ? this.svg.getBoundingClientRect() : null;
   const hasVisibleGrid = !!(svgRect && svgRect.width > 0 && svgRect.height > 0 &&
       window.getComputedStyle(this.svg).display != 'none');
-  const gridSvgString = hasVisibleGrid ? this.buildGridSvgString() : null;
   const gridRenderW = hasVisibleGrid ? Math.round(svgRect.width) : 0;
   const gridRenderH = hasVisibleGrid ? Math.round(svgRect.height) : 0;
 
@@ -10540,6 +10539,16 @@ Exolve.prototype.printCrosswordAsHtml = function() {
     if (el.parentNode) {
       el.parentNode.removeChild(el);
     }
+  }
+
+  // Build the standalone grid SVG string while inksaver/print SVG state is
+  // active, but reset cell colour/nina overlays to scale=1 so their coordinates
+  // match the SVG's unscaled internal coordinate system.
+  let gridSvgString = null;
+  if (hasVisibleGrid) {
+    this.recolourCells(1);
+    this.redisplayNinas(1);
+    gridSvgString = this.buildGridSvgString();
   }
 
   // Restore the live interactive puzzle immediately.
