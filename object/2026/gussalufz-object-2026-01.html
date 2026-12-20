@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<link rel="stylesheet" type="text/css" href="https://viresh-ratnakar.github.io/exolve-m.css"/>
+<script src="https://viresh-ratnakar.github.io/exolve-m.js"></script>
+<title>Object Crossword</title>
+</head>
+<body>
+<script>
+function customizeExolve(puz) {
+  if (window === window.parent) {
+    return;
+  }
+  /** In an iframe, remove title/setter unless printing */
+  document.getElementById(puz.prefix + '-title').classList.add('xlv-only-print');
+  document.getElementById(puz.prefix + '-setter').classList.add('xlv-only-print');
+}
+createExolve(`
+exolve-begin
+  exolve-id: gussalufz-object-2026-01
+  exolve-width: 15
+  exolve-height: 15
+  exolve-title: Object Crossword: Mere Looks
+  exolve-setter: Gussalufz
+  exolve-copyright: 2027 Viresh Ratnakar
+  exolve-maker: 
+    Software: <a target="_blank" href="https://exet.app">Exet</a><br>
+    Version: v1.11.2, December 13, 2026<br>
+    Lexicon: Lufz-en-v0.10<br>
+    Timestamp: Sat Dec 19 2026 13:56:01 GMT-0800 (Pacific Standard Time)<br>
+  exolve-nina: blue r3c8 r5c8 r7c8 r9c8 r11c8 r13c8
+  exolve-nina: green r8c3 r8c5 r8c7 r8c9 r8c11 r8c13
+  exolve-explanations:
+    This crossword is themed around embellishing one's body to look good. The following entries are thematic:
+<ul>
+<li>5a. EARRING</li>
+<li>12a. PIERCE</li>
+<li>14a. SUIT</li>
+<li>15a. HONEY-TRAPS</li>
+<li>19a. SCAR</li>
+<li>27a. EYELINERS</li>
+<li>28a. TUXEDOS</li>
+<li>1d. TATTOOS</li>
+<li>21d. BIKINI</li>
+<li>23d. BOTOX</li>
+</ul>
+<p>
+NEEDY (10a) is tangentially thematic too. A couple of entries carry thematic terms within them: PRIMe-time (2d) and reBUFF (22a).
+</p>
+<p>
+VANITY (running down the middle column) and MIRROR (running across the middle row) are thematic ninas. The title can also be read as "<i>My</i> Looks," interpreting the first word in Hindi.
+</p>
+    exolve-option: scale-up-grid:always webifi
+  exolve-grid: 
+    T   I   P   T   O   E   D   .   E   A   R   R   I   N   G   
+    A   .   R   .   O   .   R   .   V   .   U   .   F   .   E   
+    T   H   I   R   D   W   A   V   E   .   N   E   E   D   Y   
+    T   .   M   .   L   .   F   .   R   .   S   .   A   .   S   
+    O   P   E   R   E   T   T   A   .   P   I   E   R   C   E   
+    O   .   T   .   S   .   H   .   P   .   N   .   .   .   R   
+    S   U   I   T   .   H   O   N   E   Y   T   R   A   P   S   
+    .   .   M   .   I   .   R   .   R   .   O   .   R   .   .   
+    P   R   E   C   L   U   S   I   V   E   .   S   C   A   R   
+    U   .   .   .   L   .   E   .   E   .   B   .   H   .   E   
+    R   E   B   U   F   F   .   T   R   A   I   N   E   E   S   
+    P   .   O   .   A   .   L   .   T   .   K   .   N   .   I   
+    O   C   T   E   T   .   E   Y   E   L   I   N   E   R   S   
+    R   .   O   .   E   .   N   .   R   .   N   .   M   .   T   
+    T   U   X   E   D   O   S   .   S   A   I   D   Y   E   S   
+  exolve-across: 
+  1 ~{Proceeded stealthily}~, even going around rejected OTP (7) [TIPTOED] TIED {even} around {going around} OTP << {rejected ...}.
+  5 Making mistakes involving a ~{stud?}~ (7) [EARRING] ERRING {Making mistakes} around {involving} A.
+  9 ~{Feminism era}~ represented "Devi Wrath" (5,4) [THIRD WAVE] (DEVI WRATH)* {represented ...}.
+  10 ~{Poor}~ Vijay Deenanath retired without housing (5) [NEEDY] Reversed hidden answer {... retired without housing}: <s>vija</s>Y DEEN<s>anath</s> <<.
+  11 <i>Harry Potter,</i> a captivating English ~{play}~ (8) [OPERETTA] (POTTER A)* {Harry ...} around {captivating} E {English}.
+  12 ~{Go through}~ slice, enjoying taste of ricotta (6) [PIERCE] PIECE {slice} around {enjoying} R<s>icotta</s> {taste of ...}.
+  14 ~{Work for}~ startup unicorn in tech, initially (4) [SUIT] Acrostic {..., initially}: S<s>tartup</s> U<s>nicorn</s> I<s>n</s> T<s>ech</s>.
+  15 Inspiring person, after reflection, perfects ~{espionage techniques}~ (5-5) [HONEY-TRAPS] PARTY << {person} {..., after reflection} in {Inspiring ... ...} HONES {perfects}.
+  18 ~{Heading off}~ quietly, runs hard to catch boxing championship's opening (10) [PRECLUSIVE] P {quietly} R {runs} + ELUSIVE {hard to catch} around {boxing} C<s>hampionship</s> {...'s opening}.
+  19 Permanent reminder of some meaningless career (4) [SCAR] Hidden answer {some ...}: <s>meaningles</s>S CAR<s>eer</s>.
+  22 "~{Cold shoulder}~ is concerning"—avid fan (6) [REBUFF] RE {concerning} BUFF {avid fan}.
+  24 ~{Interns}~ shower wearing tops? (8) [TRAINEES] RAIN {shower} in {wearing} TEES {tops}.
+  26 ~{Some doubled quartet, collectively}~? (5) [OCTET] Reversed hidden answer {Some ..., collectively}: <s>quar</s>TET CO<s>llectively</s> <<. &Lit.
+  27 ~{Makeup sticks}~, removing two layers of skin, they feel pain—beers? (9) [EYELINERS] With first two letters removed {removing two layers of skin, ...}: <s>th</s>EY <s>fe</s>EL <s>pa</s>IN <s>be</s>ERS.
+  28 ~{Dinner jackets}~ and sword sex? "XX" UK TV is regularly revolting (7) [TUXEDOS] Reversed alternate letters {... is regularly revolting}: S<s>w</s>O<s>r</s>D <s>s</s>E<s>x</s> X<s>x</s> U<s>k</s> T<s>v</s> <<.
+  29 ~{Agreed}~ with Shirdi-devotee's hair-colours shop name? (4,3) [SAID YES] SAI DYES {Shirdi-devotee's hair-colouring shop name}.
+  exolve-down: 
+  1 ~{Inks}~ made from burning residual rubbish up (7) [TATTOOS] (SOOT {burning residual} TAT {rubbish}) << {... up}.
+  2 ~{When most people watch TV}~, somehow I'm emptier (5,4) [PRIME TIME] (I'M EMPTIER)* {somehow ...}.
+  3 ~{So many}~ rarely backed losing millions for nothing (6) [OODLES] SELDO<s>m</s>(+O) << {rarely} {... backed} {... losing millions (M) for nothing (O)}.
+  4 ~{American hard-working animal}~ hordes fart raucously (5-5) [DRAFT-HORSE] (HORDES FART)* {... raucously}. "American" in the definition indicates the American spelling.
+  5 ~{Always}~ demanding when naked (4) [EVER] <s>s</s>EVER<s>e</s> {demanding} {... when naked}.
+  6 ~{Encounters}~ tiny cub defending pride, perhaps lion's third (4,4) [RUNS INTO] RUNT {tiny cub} around {defending} SIN {pride, perhaps} + <s>li</s>O<s>n</s> {...'s third}.
+  7 Provided listener with ~{dreadful opening}~ (1,4) [I FEAR] IF {Provided} EAR {listener}.
+  8 ~{Jets going up from earth}~ shot greyness, burning nitrogen (7) [GEYSERS] GREY<s>n</s>ESS* {shot ...} {... burning nitrogen (N)}.
+  13 Peer review rather rosy, oddly, as ~{they are not good people}~ (10) [PERVERTERS] Alternate letters in {... oddly}: P<s>e</s>E<s>r</s> R<s>e</s>V<s>i</s>E<s>w</s> R<s>a</s>T<s>h</s>E<s>r</s> R<s>o</s>S<s>y</s>.
+  16 Cheery man's unhinged ~{nemesis}~ (4-5) [ARCH-ENEMY] (CHEERY MAN)* {...'s unhinged}.
+  17 Churchill? <i>Fat!</i> Edward? To an extent, <i>~{jinxed}~!</i> (3-5) [ILL-FATED] Hidden answer {... To an extent}: <s>church</s>ILL FAT ED<s>ward</s>.
+  18 ~{Claim}~ wine close to perfect, nearly (7) [PURPORT] PORT {wine} after {close to} PUR<s>e</s> {perfect} {..., nearly}.
+  20 Sister needs drama, society ~{isn't cooperating}~ (7) [RESISTS] SISTER* {... needs drama} + S {society}.
+  21 One family clad in swinging ~{outfit}~ (6) [BIKINI] (I {One} KIN {family}) in {clad in} BI {swinging}.
+  23 ~{Shot}~ high-tech agent, one doing field work (5) [BOTOX] BOT {high-tech agent} OX {one doing field work}.
+  25 ~{Possibly contact}~ Zelenskyy secretly (4) [LENS] Hidden answer {... secretly}: <s>ze</s>LENS<s>kyy</s>.
+exolve-end
+
+`);
+</script>
+</body>
+</html>
