@@ -11316,6 +11316,12 @@ Exolve.prototype.preprint = function(settings) {
     zoomPerc = 70;
   }
 
+  const hasPrintedPreamble = !!(this.preamble && settings.preamble);
+  const hasPrintedTitle = !!(this.title && settings.title);
+  const hasPrintedSetter = !!(this.setter && settings.setter);
+  const titleSetterMarginBottom = hasPrintedPreamble ? 0 :
+      (hasPrintedSetter ? 4 : (hasPrintedTitle ? 16 : 0));
+
   const customStyles = document.createElement('style');
   customStyles.innerHTML = `
   @page {
@@ -11334,6 +11340,9 @@ Exolve.prototype.preprint = function(settings) {
     }
     #${this.prefix}-frame {
       width: ${this.PRINT_WIDTH_PIXELS}px;
+    }
+    #${this.prefix}-frame .xlv-title-setter {
+      margin-bottom: ${titleSetterMarginBottom}px;
     }
     #${this.prefix}-frame .xlv-preamble {
       margin: 8px 0 20px;
