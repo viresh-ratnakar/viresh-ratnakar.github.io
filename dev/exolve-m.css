@@ -722,6 +722,10 @@ a.xlv-link:hover {
 .xlv-phone-kb-btn:active {
   transform: translateY(2px);
 }
+.xlv-phone-kb-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
 .xlv-phone-kb-btn-round {
   border-radius: 50%;
 }
@@ -792,6 +796,10 @@ a.xlv-link:hover {
   padding: 7px 12px;
   text-align: left;
   width: 100%;
+}
+.xlv-context-menu-item:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 .xlv-context-menu-shortcut {
   font-family: monospace;

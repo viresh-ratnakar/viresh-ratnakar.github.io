@@ -680,8 +680,6 @@ function Exolve(puzzleSpec,
       Exolve's on-screen keyboard can be used for entering letters
       into the grid. The "${ExolveKB.CLOSE_KEY}" button can be used
       to hide it (it will be redisplayed when a grid cell is tapped).
-      The "<b>?</b>" button toggles whether the current cell's entry is
-      tentative.
       <p>
       Tapping the "More" button displays an additional row of buttons
       on top. These include arrows (convenient for navigating
@@ -689,6 +687,11 @@ function Exolve(puzzleSpec,
       sets of top-row buttons, and the following special buttons:
       </p>
       <table>
+      <tr>
+      <td><b>?</b></td><td>Toggle whether the current cell's entry is
+          tentative (shown in a different colour, ignored when checking,
+          and committed or changed by typing a letter).</td>
+      </tr>
       <tr>
       <td><b>Notes</b></td><td>Navigate to the notes section (from where you can
           return to the grid using the Enter key). The notes section
@@ -704,7 +707,7 @@ function Exolve(puzzleSpec,
       </tr>
       <tr>
       <td><b>Alt</b></td><td>Switch the top row to/from the alternate buttons
-          (<b>Help</b>, <b>_</b>, <b>|</b>, <b>Space</b>).</td>
+          (<b>_</b>, <b>|</b>, <b>Space</b>).</td>
       </tr>
       <tr>
       <td><b>Space</b></td><td>(In Alt row) Clear cell and move forward, except
@@ -1875,10 +1878,12 @@ class ExolveKB {
     this.moreRow = null;
     this.altRow = null;
     this.moreButton = null;
+    this.tentativeButton = null;
     this.moreShown = false;
     this.altShown = false;
     const layout = [
       [
+        ExolveKB.HELP_KEY,
         ExolveKB.NOTES_KEY,
         "*",
         ExolveKB.ENTER_KEY,
@@ -1887,14 +1892,13 @@ class ExolveKB {
         ExolveKB.DARROW_KEY,
         ExolveKB.RARROW_KEY,
         "",
-        "",
         ExolveKB.ALT_KEY
       ],
       [
-        ExolveKB.HELP_KEY,
         "_",
         "|",
         ExolveKB.SPACE_KEY,
+        "",
         "",
         "",
         "",
@@ -1943,6 +1947,9 @@ class ExolveKB {
         }
         if (ch == ExolveKB.MORE_KEY) {
           this.moreButton = btn;
+        }
+        if (ch == "?") {
+          this.tentativeButton = btn;
         }
         const handlePress = (e) => {
           this.keyForClickHandlker = null;
@@ -2037,7 +2044,19 @@ class ExolveKB {
     if (puz) {
       this.puz = puz;
     }
+    this.updateTentativeButton();
     this.container.style.display = 'flex';
+  }
+  updateTentativeButton() {
+    if (!this.tentativeButton || !this.puz) {
+      return;
+    }
+    const gridCell = this.puz.currCell();
+    if (this.puz.allowChars && this.puz.allowChars['?']) {
+      this.tentativeButton.disabled = !gridCell || gridCell.prefill;
+    } else {
+      this.tentativeButton.disabled = !this.puz.canToggleTentative(gridCell);
+    }
   }
   #updateTopRow() {
     if (!this.moreShown) {
@@ -5913,7 +5932,7 @@ Exolve.prototype.applyStyles = function() {
       background: ${this.colorScheme['currclue']};
       color: ${this.darkMode ? 'whitesmoke' : 'black'};
     }
-    #${this.prefix}-frame .xlv-context-menu-item:hover {
+    #${this.prefix}-frame .xlv-context-menu-item:not(:disabled):hover {
       background: ${this.colorScheme['active-clue']};
     }
   `;
@@ -6764,6 +6783,9 @@ Exolve.prototype.updateDisplayAndGetState = function(notifyIfComplete=true) {
   this.revealcellButton.disabled = this.revealButton.disabled
   this.clearButton.disabled = this.revealButton.disabled &&
                               this.activeCells.length == 0;
+  if (this.phoneKB && this.phoneKB.puz === this) {
+    this.phoneKB.updateTentativeButton();
+  }
   return state
 }
 
@@ -8375,6 +8397,13 @@ Exolve.prototype.toggleDgmlessBar = function(gridCell, isBarAfter) {
   this.modifyDgmlessBar(gridCell, isBarAfter, !isOn);
 }
 
+Exolve.prototype.canToggleTentative = function(gridCell) {
+  return !!(this.notTemp && gridCell && !gridCell.prefill &&
+      gridCell.currLetter != '0' && gridCell.currLetter != '?' &&
+      gridCell.currLetter != '1' &&
+      !(this.allowChars && this.allowChars['?']));
+}
+
 Exolve.prototype.setCellTextFill = function(gridCell) {
   if (!gridCell || !gridCell.cellText) {
     return;
@@ -8621,14 +8650,14 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
   }
 
   const items = [];
-  if (!(this.allowChars && this.allowChars['?']) && !gridCell.prefill &&
-      gridCell.currLetter != '0' && gridCell.currLetter != '?' &&
-      gridCell.currLetter != '1') {
+  if (!(this.allowChars && this.allowChars['?'])) {
+    const canTentative = this.canToggleTentative(gridCell);
     items.push({
       label: gridCell.isTentative ?
           this.textLabels['ctx-unmark-tentative'] :
           this.textLabels['ctx-mark-tentative'],
       shortcut: '?',
+      disabled: !canTentative,
       action: () => {
         this.setCellLetter(gridCell, gridCell.currLetter, !gridCell.isTentative);
         this.updateActiveCluesState();
@@ -8723,6 +8752,7 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'xlv-context-menu-item';
+    btn.disabled = !!item.disabled;
     const labelSpan = document.createElement('span');
     labelSpan.textContent = item.label;
     btn.appendChild(labelSpan);
@@ -8732,11 +8762,13 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
       scSpan.textContent = item.shortcut;
       btn.appendChild(scSpan);
     }
-    btn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      this.hideCellContextMenu();
-      item.action();
-    });
+    if (!item.disabled) {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.hideCellContextMenu();
+        item.action();
+      });
+    }
     this.cellContextMenu.appendChild(btn);
   }
 

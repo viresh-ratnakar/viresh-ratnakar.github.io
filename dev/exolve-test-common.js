@@ -612,7 +612,20 @@
         'numCellsFilled restored after committing tentative cell');
     }
 
+    // Context menu tentative item is enabled on filled cell, disabled on blank cell
+    const fakeEvt = { clientX: 20, clientY: 20, preventDefault() {}, stopPropagation() {} };
+    p.showCellContextMenu(r, c, fakeEvt);
+    let tentBtn = p.cellContextMenu && p.cellContextMenu.querySelector('.xlv-context-menu-item');
+    rec.check(tentBtn && !tentBtn.disabled,
+      'context menu Mark as tentative is enabled on filled cell');
+    p.hideCellContextMenu();
+
     p.clearAll(false);
+    p.showCellContextMenu(r, c, fakeEvt);
+    tentBtn = p.cellContextMenu && p.cellContextMenu.querySelector('.xlv-context-menu-item');
+    rec.check(tentBtn && tentBtn.disabled,
+      'context menu Mark as tentative is disabled on blank cell');
+    p.hideCellContextMenu();
   }
 
   function renderStandaloneBanner(pageName, rec) {
