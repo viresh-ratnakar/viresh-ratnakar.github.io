@@ -63,7 +63,12 @@
 
   // Page-specific metadata and extra assertions, keyed by filename.
   const PAGE_CONFIG = {
-    'test-basic-solved.html': { extra: checkPrintAnnoModes },
+    'test-basic-solved.html': {
+      extra: async (puzzles, cfg, rec) => {
+        await checkPrintAnnoModes(puzzles, cfg, rec);
+        checkTentativeLetters(puzzles, cfg, rec);
+      }
+    },
     'test-gussalufz-12-2019.html': { extra: checkPrintAnnoModes },
     'test-3d.html': { extra: checkMultiLayer },
     'test-3d-small.html': { extra: checkMultiLayer },
@@ -529,6 +534,84 @@
     p.setCellLetter(r2c7, 'Y');
     rec.check(p.checkAll(false, false) === true,
       'both halves of coupled alternative (r2c1:A + r2c7:Y) pass checkAll()');
+    p.clearAll(false);
+  }
+
+  function checkTentativeLetters(puzzles, cfg, rec) {
+    const p = puzzles[0];
+    if (!p) return;
+    const editable = findEditableCell(p);
+    rec.check(!!editable, 'found editable cell for tentative letters test');
+    if (!editable) return;
+    const [r, c, cell] = editable;
+
+    p.revealAll(false);
+    rec.check(p.numCellsFilled == p.numCellsToFill,
+      'numCellsFilled equals numCellsToFill after revealAll()');
+
+    // Temporarily stub confirm to return false so submitSolution() does not navigate.
+    const origConfirm = window.confirm;
+    let lastConfirm = null;
+    window.confirm = function(msg) { lastConfirm = String(msg); return false; };
+    try {
+      p.submitSolution();
+      rec.check(lastConfirm === p.textLabels['confirm-submit'],
+        `submitSolution() with all committed cells prompts confirm-submit (got: ${lastConfirm})`);
+
+      // Toggle one cell to tentative via '?'
+      p.activateCell(r, c);
+      p.gridInput.value = '?';
+      p.handleGridInput();
+      rec.check(cell.isTentative === true,
+        'pressing ? marks cell as tentative');
+      rec.check(p.numCellsFilled == p.numCellsToFill - 1,
+        `numCellsFilled excludes tentative cell (${p.numCellsFilled} vs ${p.numCellsToFill - 1})`);
+
+      lastConfirm = null;
+      p.submitSolution();
+      rec.check(lastConfirm === p.textLabels['confirm-incomplete-submit'],
+        `submitSolution() with tentative cell prompts confirm-incomplete-submit (got: ${lastConfirm})`);
+    } finally {
+      window.confirm = origConfirm;
+    }
+
+    // Check cell on tentative cell alerts and preserves letter
+    log.alerts.length = 0;
+    p.activateCell(r, c);
+    p.checkCell();
+    rec.check(log.alerts.includes(p.textLabels['tentative-check-alert']),
+      'checkCell() on tentative cell shows tentative-check-alert');
+    rec.check(cell.isTentative === true && cell.currLetter != '0',
+      'checkCell() preserves tentative cell');
+
+    // Wrong tentative letter is ignored by checkAll() and survives save/restore
+    const wrong = pickWrongChar(p, cell);
+    if (wrong) {
+      p.setCellLetter(cell, wrong, true);
+      p.updateAndSaveState();
+      rec.check(p.checkAll(false, true) === false,
+        'checkAll() returns false when a tentative cell is present');
+      rec.check(cell.currLetter === wrong && cell.isTentative === true,
+        'checkAll() does not erase wrong tentative letter');
+
+      p.setCellLetter(cell, '0');
+      p.restoreState();
+      rec.check(cell.currLetter === wrong && cell.isTentative === true,
+        'restoreState() restores tentative letter and flag');
+
+      // Typing a new letter commits without triggering overwrite animation
+      p.activateCell(r, c);
+      const committed = cell.solution;
+      p.gridInput.value = committed;
+      p.handleGridInput();
+      rec.check(cell.currLetter === committed && cell.isTentative === false,
+        'typing into tentative cell commits new letter');
+      rec.check(!cell.cellText.classList.contains('xlv-overwritten'),
+        'overwriting tentative cell does not trigger xlv-overwritten animation');
+      rec.check(p.numCellsFilled == p.numCellsToFill,
+        'numCellsFilled restored after committing tentative cell');
+    }
+
     p.clearAll(false);
   }
 
