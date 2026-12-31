@@ -8681,13 +8681,14 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
       shortcut: '',
       action: () => { this.checkCurr(); }
     });
-    if (!gridCell.prefill) {
-      items.push({
-        label: this.textLabels['ctx-check-cell'],
-        shortcut: '',
-        action: () => { this.checkCell(); }
-      });
-    }
+    const canCheckCell = !gridCell.prefill &&
+        gridCell.currLetter != '0' && gridCell.currLetter != '?';
+    items.push({
+      label: this.textLabels['ctx-check-cell'],
+      shortcut: '',
+      disabled: !canCheckCell,
+      action: () => { this.checkCell(); }
+    });
   }
   const notesAvailable = this.notesToggler && this.notesToggler.offsetParent;
   if (notesAvailable) {

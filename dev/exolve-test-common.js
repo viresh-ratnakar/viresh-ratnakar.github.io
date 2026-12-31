@@ -612,19 +612,28 @@
         'numCellsFilled restored after committing tentative cell');
     }
 
-    // Context menu tentative item is enabled on filled cell, disabled on blank cell
+    // Context menu tentative & check-cell items are enabled on filled cell, disabled on blank cell
     const fakeEvt = { clientX: 20, clientY: 20, preventDefault() {}, stopPropagation() {} };
+    const findCtxItem = (label) => Array.from(
+        p.cellContextMenu ? p.cellContextMenu.querySelectorAll('.xlv-context-menu-item') : [])
+        .find(b => b.firstChild && b.firstChild.textContent === label);
     p.showCellContextMenu(r, c, fakeEvt);
-    let tentBtn = p.cellContextMenu && p.cellContextMenu.querySelector('.xlv-context-menu-item');
+    let tentBtn = findCtxItem(p.textLabels['ctx-mark-tentative']);
+    let chkBtn = findCtxItem(p.textLabels['ctx-check-cell']);
     rec.check(tentBtn && !tentBtn.disabled,
       'context menu Mark as tentative is enabled on filled cell');
+    rec.check(chkBtn && !chkBtn.disabled,
+      'context menu Check cell is enabled on filled cell');
     p.hideCellContextMenu();
 
     p.clearAll(false);
     p.showCellContextMenu(r, c, fakeEvt);
-    tentBtn = p.cellContextMenu && p.cellContextMenu.querySelector('.xlv-context-menu-item');
+    tentBtn = findCtxItem(p.textLabels['ctx-mark-tentative']);
+    chkBtn = findCtxItem(p.textLabels['ctx-check-cell']);
     rec.check(tentBtn && tentBtn.disabled,
       'context menu Mark as tentative is disabled on blank cell');
+    rec.check(chkBtn && chkBtn.disabled,
+      'context menu Check cell is disabled on blank cell');
     p.hideCellContextMenu();
   }
 
