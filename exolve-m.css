@@ -722,11 +722,19 @@ a.xlv-link:hover {
 .xlv-phone-kb-btn:active {
   transform: translateY(2px);
 }
+.xlv-phone-kb-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
 .xlv-phone-kb-btn-round {
   border-radius: 50%;
 }
 .xlv-phone-kb-btn-small {
   font-size: 10px;
+}
+.xlv-phone-kb-btn-empty {
+  visibility: hidden;
+  pointer-events: none;
 }
 .xlv-kb-preview {
   position: absolute;
@@ -759,6 +767,44 @@ a.xlv-link:hover {
 .xlv-phone-kb-help td {
   margin: 2px;
   vertical-align: top;
+}
+
+.xlv-context-menu {
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  font-family: sans-serif;
+  font-size: 13px;
+  min-width: 190px;
+  padding: 4px 0;
+  position: fixed;
+  user-select: none;
+  z-index: 1000;
+}
+.xlv-context-menu-item {
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: inherit;
+  gap: 16px;
+  justify-content: space-between;
+  margin: 0;
+  padding: 7px 12px;
+  text-align: left;
+  width: 100%;
+}
+.xlv-context-menu-item:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.xlv-context-menu-shortcut {
+  font-family: monospace;
+  font-size: 0.85em;
+  opacity: 0.65;
 }
 
 @media not print {

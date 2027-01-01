@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.75.4, December 24, 2026';
+  this.VERSION = 'Exolve v1.76, December 31, 2026';
   this.id = '';
 
   /**
@@ -392,6 +392,7 @@ function Exolve(puzzleSpec,
     'small-button-text': 'darkgreen',
     'solution': 'dodgerblue',
     'solved': 'dodgerblue',
+    'tentative': 'red',
     'phone-kb-bg': 'whitesmoke',
     'phone-kb-btn-border': 'mistyrose',
     'phone-kb-btn-bg': '#fafafa',
@@ -494,6 +495,10 @@ function Exolve(puzzleSpec,
              <b>Ctrl/Cmd-b:</b> Print crossword, <b>Ctrl-/ or Cmd-/:</b> Jump to/back-from
              notes, <b>Ctrl/Cmd-*:</b> Mark clue as fave in notes, adding a *
              prefix, without navigating to notes.</li>
+         <li><b>?:</b>
+             Toggle tentativeness of the current cell's entry (tentative
+             letters are shown in a different colour, ignored when checking
+             answers, and can be committed or changed by typing a letter).</li>
          <li><b>Delete:</b>
              Clear the contents of the current cell.</li>
          <li><b>Space bar:</b>
@@ -586,6 +591,18 @@ function Exolve(puzzleSpec,
     'confirm-delete-older': 'Delete all puzzle states saved before',
     'confirm-state-override': 'Do you want to override the state saved in ' +
         'this device with the state found in the URL?',
+    'tentative-check-alert': 'This is a tentative letter (tentative letters ' +
+        'are ignored when checking). Press ? or enter a letter to commit it.',
+    'ctx-mark-tentative': 'Mark as tentative',
+    'ctx-unmark-tentative': 'Unmark tentative',
+    'ctx-clear-light': 'Clear light',
+    'ctx-check-light': 'Check light',
+    'ctx-check-cell': 'Check cell',
+    'ctx-mark-fave': 'Mark as fave',
+    'ctx-edit-notes': 'Edit Notes',
+    'ctx-toggle-block': 'Toggle block',
+    'ctx-toggle-bar-under': 'Toggle bar under',
+    'ctx-toggle-bar-after': 'Toggle bar after',
     'warnings-label': 'Please fix, or use "ignore-unclued" / ' +
         '"ignore-enum-mismatch" <a href="https://github.com/viresh-ratnakar/' +
         'exolve/blob/master/README.md#exolve-option">options</a>:',
@@ -660,15 +677,21 @@ function Exolve(puzzleSpec,
     'concise-clue.hover': 'Some clue text has been trimmed here for brevity. You can see the full clue by clicking on it.',
     'preamble-link': '&Darr;Intro',
     'phone-kb-help': `
-      Exolve's on-screen keyboard can used for entering letters
+      Exolve's on-screen keyboard can be used for entering letters
       into the grid. The "${ExolveKB.CLOSE_KEY}" button can be used
       to hide it (it will be redisplayed when a grid cell is tapped).
       <p>
       Tapping the "More" button displays an additional row of buttons
       on top. These include arrows (convenient for navigating
-      around the grid), and the following special buttons:
+      around the grid), an "<b>Alt</b>" button to toggle between two
+      sets of top-row buttons, and the following special buttons:
       </p>
       <table>
+      <tr>
+      <td><b>?</b></td><td>Toggle whether the current cell's entry is
+          tentative (shown in a different colour, ignored when checking,
+          and committed or changed by typing a letter).</td>
+      </tr>
       <tr>
       <td><b>Notes</b></td><td>Navigate to the notes section (from where you can
           return to the grid using the Enter key). The notes section
@@ -683,11 +706,15 @@ function Exolve(puzzleSpec,
           lights along more than one direction.</td>
       </tr>
       <tr>
-      <td><b>Space</b></td><td>Clear cell and move forward, except in a diagramless
-          cell, in which case this toggles placement of a block.</td>
+      <td><b>Alt</b></td><td>Switch the top row to/from the alternate buttons
+          (<b>_</b>, <b>|</b>, <b>Space</b>).</td>
       </tr>
       <tr>
-      <td><b>_, |</b></td><td>Toggle bar-under/bar-after, only used in
+      <td><b>Space</b></td><td>(In Alt row) Clear cell and move forward, except
+          in a diagramless cell, in which case this toggles placement of a block.</td>
+      </tr>
+      <tr>
+      <td><b>_, |</b></td><td>(In Alt row) Toggle bar-under/bar-after, only used in
           diagramless cells when diagramless bars are enabled.</td>
       </tr>
       </table>
@@ -737,6 +764,10 @@ function Exolve(puzzleSpec,
   this.hltOverwrittenMillis = 5000;
   this.colourOnlyCellBottom = false;
   this.scaleUpGrid = '';
+  this.numCellsTentative = 0;
+  this.cellContextMenu = null;
+  this.ctxDismissHandler = null;
+  this.ctxKeyHandler = null;
 
   this.handleResizeTimer = null;
   this.handleResizeLagMS = 300;
@@ -754,6 +785,7 @@ function Exolve(puzzleSpec,
  * as a preview) whose state will not need to be recovered later.
  */
 Exolve.prototype.destroy = function(deleteState=false) {
+  this.hideCellContextMenu();
   if (this.phoneKB) {
     this.phoneKB.die();
     this.phoneKB = null;
@@ -1674,16 +1706,20 @@ class ExolveKB {
   static DARROW_KEY = "&darr;";
   static NOTES_KEY = "Notes";
   static HELP_KEY = "Help";
+  static ALT_KEY = "Alt";
   static ROUND_KEYS = new Set([
     ExolveKB.CLOSE_KEY,
     ExolveKB.MORE_KEY,
-    ExolveKB.HELP_KEY
+    ExolveKB.HELP_KEY,
+    ExolveKB.ALT_KEY,
+    "?"
   ]);
   static VERBOSE_KEYS = {
     [ExolveKB.MORE_KEY]: "&hellip;",
     [ExolveKB.SPACE_KEY]: "&blank;",
     [ExolveKB.NOTES_KEY]: "&#128203;",
-    [ExolveKB.HELP_KEY]: "?"
+    [ExolveKB.HELP_KEY]: "Help",
+    [ExolveKB.ALT_KEY]: "Alt"
   };
   static ARROW_KEYS = {
     [ExolveKB.LARROW_KEY]: 37,
@@ -1753,6 +1789,9 @@ class ExolveKB {
       return true;
     } else if (ch == ExolveKB.MORE_KEY) {
       this.moreToggle();
+      return true;
+    } else if (ch == ExolveKB.ALT_KEY) {
+      this.altToggle();
       return true;
     } else if (ch == ExolveKB.HELP_KEY) {
       this.helpToggle();
@@ -1837,9 +1876,14 @@ class ExolveKB {
     this.container.appendChild(this.help);
 
     this.moreRow = null;
+    this.altRow = null;
     this.moreButton = null;
+    this.tentativeButton = null;
+    this.moreShown = false;
+    this.altShown = false;
     const layout = [
       [
+        ExolveKB.HELP_KEY,
         ExolveKB.NOTES_KEY,
         "*",
         ExolveKB.ENTER_KEY,
@@ -1847,12 +1891,23 @@ class ExolveKB {
         ExolveKB.UARROW_KEY,
         ExolveKB.DARROW_KEY,
         ExolveKB.RARROW_KEY,
+        "",
+        ExolveKB.ALT_KEY
+      ],
+      [
         "_",
         "|",
-        ExolveKB.SPACE_KEY
+        ExolveKB.SPACE_KEY,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ExolveKB.ALT_KEY
       ],
       ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-      ["A", "S", "D", "F", "G", "H", "J", "K", "L", ExolveKB.HELP_KEY],
+      ["A", "S", "D", "F", "G", "H", "J", "K", "L", "?"],
       [
         ExolveKB.CLOSE_KEY,
         "Z", "X", "C", "V", "B", "N", "M",
@@ -1864,17 +1919,26 @@ class ExolveKB {
     const handleRelease = (e) => {
       this.preview.classList.remove('xlv-kb-preview-active');
     };
-    layout.forEach((rowKeys) => {
+    layout.forEach((rowKeys, rowIndex) => {
       const rowDiv = document.createElement("div");
-      if (!this.moreRow) {
+      if (rowIndex == 0) {
         this.moreRow = rowDiv;
         this.moreRow.style.display = 'none';
+      } else if (rowIndex == 1) {
+        this.altRow = rowDiv;
+        this.altRow.style.display = 'none';
       }
       rowDiv.classList.add("xlv-phone-kb-row");
       rowKeys.forEach((ch) => {
         const btn = document.createElement("button");
         btn.innerHTML = ch;
         btn.classList.add("xlv-phone-kb-btn");
+        if (!ch) {
+          btn.classList.add("xlv-phone-kb-btn-empty");
+          btn.disabled = true;
+          rowDiv.appendChild(btn);
+          return;
+        }
         if (ExolveKB.ROUND_KEYS.has(ch)) {
           btn.classList.add("xlv-phone-kb-btn-round");
         }
@@ -1883,6 +1947,9 @@ class ExolveKB {
         }
         if (ch == ExolveKB.MORE_KEY) {
           this.moreButton = btn;
+        }
+        if (ch == "?") {
+          this.tentativeButton = btn;
         }
         const handlePress = (e) => {
           this.keyForClickHandlker = null;
@@ -1977,16 +2044,41 @@ class ExolveKB {
     if (puz) {
       this.puz = puz;
     }
+    this.updateTentativeButton();
     this.container.style.display = 'flex';
   }
-  moreToggle(forceShow=false) {
-    if (forceShow || (this.moreRow.style.display == 'none')) {
-      this.moreRow.style.display = '';
-      this.moreButton.innerHTML = "Less";
-    } else {
-      this.moreRow.style.display = 'none';
-      this.moreButton.innerHTML = "More";
+  updateTentativeButton() {
+    if (!this.tentativeButton || !this.puz) {
+      return;
     }
+    const gridCell = this.puz.currCell();
+    if (this.puz.allowChars && this.puz.allowChars['?']) {
+      this.tentativeButton.disabled = !gridCell || gridCell.prefill;
+    } else {
+      this.tentativeButton.disabled = !this.puz.canToggleTentative(gridCell);
+    }
+  }
+  #updateTopRow() {
+    if (!this.moreShown) {
+      this.moreRow.style.display = 'none';
+      this.altRow.style.display = 'none';
+      this.moreButton.innerHTML = "More";
+    } else {
+      this.moreRow.style.display = this.altShown ? 'none' : '';
+      this.altRow.style.display = this.altShown ? '' : 'none';
+      this.moreButton.innerHTML = "Less";
+    }
+  }
+  moreToggle(forceShow=false) {
+    this.moreShown = forceShow ? true : !this.moreShown;
+    if (!this.moreShown) {
+      this.altShown = false;
+    }
+    this.#updateTopRow();
+  }
+  altToggle() {
+    this.altShown = !this.altShown;
+    this.#updateTopRow();
   }
   helpToggle() {
     if (this.help.style.display == 'none') {
@@ -3325,6 +3417,7 @@ Exolve.prototype.newGridCell = function(row, col, letter, escaped=false) {
     cell.isLight = true;
   }
   cell.prefill = false;
+  cell.isTentative = false;
   cell.isDgmless = false;
 
   cell.hasBarAfter = false;
@@ -4715,7 +4808,7 @@ Exolve.prototype.getCellsEntry = function(cells, pattern) {
   let entry = '';
   for (const cell of cells) {
     const gridCell = this.grid[cell[0]][cell[1]];
-    entry += (gridCell.currLetter == '0' ? '?' :
+    entry += ((gridCell.currLetter == '0' || gridCell.isTentative) ? '?' :
              this.stateToDisplayChar(gridCell.currLetter));
   }
   return this.punctuateEntry(entry, pattern);
@@ -5835,6 +5928,13 @@ Exolve.prototype.applyStyles = function() {
       animation-duration: ${this.hltOverwrittenMillis}ms;
       animation-name: ${this.prefix}-overwritten-anim;
     }
+    #${this.prefix}-frame .xlv-context-menu {
+      background: ${this.colorScheme['currclue']};
+      color: ${this.darkMode ? 'whitesmoke' : 'black'};
+    }
+    #${this.prefix}-frame .xlv-context-menu-item:not(:disabled):hover {
+      background: ${this.colorScheme['active-clue']};
+    }
   `;
 }
 
@@ -6596,6 +6696,7 @@ Exolve.prototype.fireCompletionEvent = function() {
 Exolve.prototype.getGridStateAndNumFilled = function(notifyIfComplete=true) {
   let state = '';
   let numFilled = 0;
+  let numTentative = 0;
   let numCorrect = 0;
   this.updateAltsActive();
   for (let i = 0; i < this.gridHeight; i++) {
@@ -6611,6 +6712,9 @@ Exolve.prototype.getGridStateAndNumFilled = function(notifyIfComplete=true) {
         } else {
           state += (stateLetter + '$');
         }
+        if (gridCell.isTentative && stateLetter != '0') {
+          state += '?';
+        }
         if (gridCell.isDgmless && this.dgmlessBars) {
           if (this.hasDgmlessBarProp(gridCell, true)) {
             state += (this.hasDgmlessBar(gridCell, true) ? '1' : '0');
@@ -6620,9 +6724,13 @@ Exolve.prototype.getGridStateAndNumFilled = function(notifyIfComplete=true) {
           }
         }
         if (stateLetter != '0') {
-          numFilled++;
-          if (this.getSolutionActive([i,j]) == stateLetter) {
-            numCorrect++;
+          if (gridCell.isTentative) {
+            numTentative++;
+          } else {
+            numFilled++;
+            if (this.getSolutionActive([i,j]) == stateLetter) {
+              numCorrect++;
+            }
           }
         }
       } else {
@@ -6639,6 +6747,7 @@ Exolve.prototype.getGridStateAndNumFilled = function(notifyIfComplete=true) {
        (this.knownCorrect != knownCorrect) ||
        (this.knownIncorrect != knownIncorrect));
   this.numCellsFilled = numFilled;
+  this.numCellsTentative = numTentative;
   this.knownCorrect = knownCorrect;
   this.knownIncorrect = knownIncorrect;
   if (justFinished && notifyIfComplete) {
@@ -6674,6 +6783,9 @@ Exolve.prototype.updateDisplayAndGetState = function(notifyIfComplete=true) {
   this.revealcellButton.disabled = this.revealButton.disabled
   this.clearButton.disabled = this.revealButton.disabled &&
                               this.activeCells.length == 0;
+  if (this.phoneKB && this.phoneKB.puz === this) {
+    this.phoneKB.updateTentativeButton();
+  }
   return state
 }
 
@@ -6770,8 +6882,13 @@ Exolve.prototype.parseState = function(state) {
       }
       const gridCell = this.grid[i][j];
       if (gridCell.isLight || gridCell.isDgmless) {
+        let isTentative = false;
+        if (state.charAt(index) == '?') {
+          isTentative = true;
+          index++;
+        }
         if (gridCell.prefill) {
-          parsedState.push(gridCell.solution);
+          parsedState.push([gridCell.solution, false]);
           continue;
         }
         if (letter == '1') {
@@ -6779,14 +6896,14 @@ Exolve.prototype.parseState = function(state) {
              this.log('Unexpected ⬛ in non-diagramless location');
              return false;
            }
-           parsedState.push('1');
+           parsedState.push(['1', false]);
         } else {
            if (!this.isValidStateChar(letter)) {
              this.log('Unexpected letter/digit ' + letter +
                          ' in state: ' + state);
              return false;
            }
-           parsedState.push(letter);
+           parsedState.push([letter, isTentative && letter != '0']);
         }
         if (gridCell.isDgmless && this.dgmlessBars) {
           if (this.hasDgmlessBarProp(gridCell, true) &&
@@ -6813,8 +6930,8 @@ Exolve.prototype.parseState = function(state) {
       const gridCell = this.grid[i][j];
       if (gridCell.isLight || gridCell.isDgmless) {
         console.assert(parsedState.length > 0, parsedState)
-        const letter = parsedState[pi++];
-        this.setCellLetter(gridCell, letter);
+        const [letter, isTentative] = parsedState[pi++];
+        this.setCellLetter(gridCell, letter, isTentative);
       }
     }
   }
@@ -6963,13 +7080,15 @@ Exolve.prototype.loadWebifi = function() {
 
 
 Exolve.prototype.deactivateCurrCell = function() {
+  this.hideCellContextMenu();
   this.gridInputWrapper.style.display = 'none';
   for (const x of this.activeCells) {
     const gridCell = this.grid[x[0]][x[1]];
     const cellRect = gridCell.cellRect;
     cellRect.style.fill = this.colorScheme['cell'];
     if (!gridCell.prefill) {
-      gridCell.cellText.style.fill = this.colorScheme['light-text'];
+      gridCell.cellText.style.fill = gridCell.isTentative ?
+          this.colorScheme['tentative'] : this.colorScheme['light-text'];
     }
     if (gridCell.cellNum) {
       gridCell.cellNum.style.fill = this.colorScheme['light-label'];
@@ -7220,7 +7339,8 @@ Exolve.prototype.gnavToInner = function(cell, dir) {
   }
   gridCell.cellRect.style.fill = this.colorScheme['input'];
   if (!gridCell.prefill) {
-    gridCell.cellText.style.fill = this.colorScheme['light-text-input'];
+    gridCell.cellText.style.fill = gridCell.isTentative ?
+        this.colorScheme['tentative'] : this.colorScheme['light-text-input'];
   }
   if (gridCell.cellNum) {
     gridCell.cellNum.style.fill = this.colorScheme['light-label-input'];
@@ -8052,7 +8172,8 @@ Exolve.prototype.updateClueState =
   const cells = this.getAllCells(clueIndex);
   for (const cell of cells) {
     const gridCell = this.grid[cell[0]][cell[1]];
-    if (gridCell.currLetter == '0' || gridCell.currLetter == '?') {
+    if (gridCell.currLetter == '0' || gridCell.currLetter == '?' ||
+        gridCell.isTentative) {
       numFilled = 0;
       break;
     }
@@ -8276,20 +8397,53 @@ Exolve.prototype.toggleDgmlessBar = function(gridCell, isBarAfter) {
   this.modifyDgmlessBar(gridCell, isBarAfter, !isOn);
 }
 
+Exolve.prototype.canToggleTentative = function(gridCell) {
+  return !!(this.notTemp && gridCell && !gridCell.prefill &&
+      gridCell.currLetter != '0' && gridCell.currLetter != '?' &&
+      gridCell.currLetter != '1' &&
+      !(this.allowChars && this.allowChars['?']));
+}
+
+Exolve.prototype.setCellTextFill = function(gridCell) {
+  if (!gridCell || !gridCell.cellText) {
+    return;
+  }
+  if (gridCell.prefill) {
+    gridCell.cellText.style.fill = this.colorScheme['prefill'];
+    return;
+  }
+  if (gridCell.isTentative) {
+    gridCell.cellText.classList.add('xlv-tentative');
+    gridCell.cellText.style.fill = this.colorScheme['tentative'];
+  } else {
+    gridCell.cellText.classList.remove('xlv-tentative');
+    gridCell.cellText.style.fill = this.atCurr(gridCell.row, gridCell.col) ?
+        this.colorScheme['light-text-input'] : this.colorScheme['light-text'];
+  }
+}
+
 /**
  * Returns old value of currLetter. Does *not* modify symmetric cell for
  * diagramless block addition/removal.
  */
-Exolve.prototype.setCellLetter = function(gridCell, letter) {
+Exolve.prototype.setCellLetter = function(gridCell, letter, isTentative=false) {
   const oldLetter = gridCell.currLetter;
-  if (oldLetter == letter || gridCell.prefill ||
-      (!gridCell.isLight && !gridCell.isDgmless)) {
+  if (letter == '0' || letter == '?' || letter == '1') {
+    isTentative = false;
+  }
+  if ((oldLetter == letter && gridCell.isTentative == isTentative) ||
+      gridCell.prefill || (!gridCell.isLight && !gridCell.isDgmless)) {
     return oldLetter;
   }
   if (!gridCell.isDgmless && letter == '1') {
     return oldLetter;
   }
   gridCell.currLetter = letter;
+  gridCell.isTentative = isTentative;
+  if (isTentative) {
+    this.expireOverwrite(gridCell);
+  }
+  this.setCellTextFill(gridCell);
   const dc = this.stateToDisplayChar(letter);
   gridCell.textNode.nodeValue = dc;
   const atCurr = this.atCurr(gridCell.row, gridCell.col);
@@ -8347,62 +8501,82 @@ Exolve.prototype.handleGridInput = function() {
   }
   let newInput = this.gridInput.value;
   let currDisplayChar = this.stateToDisplayChar(gridCell.currLetter);
-  const multiLetterMode = this.checkMultiLetterMode(gridCell, currDisplayChar);
-  if (gridCell.currLetter != '0' && gridCell.currLetter != '?' &&
-      currDisplayChar && newInput != currDisplayChar && !multiLetterMode) {
-    // The "new" input may be before or after the old input.
-    const index = newInput.indexOf(currDisplayChar);
-    if (index == 0) {
-      newInput = newInput.substr(1);
+  let toggledTentative = false;
+  let usedForDgmless = false;
+  let multiLetterMode = false;
+  let displayChar = '';
+  let isSpace = false;
+  if (this.notTemp && !(this.allowChars && this.allowChars['?']) &&
+      newInput.indexOf('?') >= 0) {
+    if (gridCell.currLetter != '0' && gridCell.currLetter != '?' &&
+        gridCell.currLetter != '1') {
+      this.setCellLetter(gridCell, gridCell.currLetter, !gridCell.isTentative);
+      toggledTentative = true;
+    } else {
+      this.gridInput.value = this.isPrefillOrDgmlessBlock(gridCell) ? '' :
+          currDisplayChar;
+      return;
     }
   }
-  let displayChar = newInput.replace(/\s+/g, ' ');
-  if (!this.hasRebusCells || !multiLetterMode) {
-    displayChar = newInput.substr(0, this.langMaxCharCodes);
-  }
-  const oldLetter = gridCell.currLetter;
-  const usedForDgmless = this.handleDgmlessSpecialKey(gridCell, displayChar);
-  if (usedForDgmless) {
-    displayChar = '';
-    this.gridInput.value = '';
-  } else if (gridCell.isDgmless && oldLetter == '1') {
-    /** If a block is present, simply advance */
-    this.gridInput.value = '';
-    this.advanceCursor();
-    return;
-  }
-  displayChar = displayChar.toUpperCase();
-  const isSpace = (displayChar == ' ');
-  if (isSpace) {
-    displayChar = '';
-  }
-  if ((displayChar && !usedForDgmless &&
-        !this.isValidDisplayChar(displayChar)) ||
-      (gridCell.isDgmless && !usedForDgmless && oldLetter == '1')) {
-    // restore
-    this.gridInput.value = this.isPrefillOrDgmlessBlock(gridCell) ? '' :
-        this.stateToDisplayChar(gridCell.currLetter);
-    return;
-  }
-  const stateChar = this.displayToStateChar(displayChar);
-  console.assert(stateChar != '1');
-  if (!usedForDgmless) {
-    this.setCellLetter(gridCell, stateChar);
-  }
-  if (oldLetter != '0' && oldLetter != '?' &&
-      oldLetter != gridCell.currLetter &&
-      displayChar != '' && stateChar != '0' && this.hltOverwrittenMillis > 0) {
-    if (!gridCell.overwritten) {
-      /**
-       * We have newly overwritten an existing non-blank letter with a new
-       * non-blank letter.
-       */
-      gridCell.overwritten = oldLetter;
-      gridCell.cellText.classList.add('xlv-overwritten');
-      gridCell.overwrittenT = setTimeout(
-          this.expireOverwrite.bind(this, gridCell), this.hltOverwrittenMillis);
-    } else if (gridCell.overwritten == stateChar) {
-      this.expireOverwrite(gridCell);
+  if (!toggledTentative) {
+    multiLetterMode = this.checkMultiLetterMode(gridCell, currDisplayChar);
+    if (gridCell.currLetter != '0' && gridCell.currLetter != '?' &&
+        currDisplayChar && newInput != currDisplayChar && !multiLetterMode) {
+      // The "new" input may be before or after the old input.
+      const index = newInput.indexOf(currDisplayChar);
+      if (index == 0) {
+        newInput = newInput.substr(1);
+      }
+    }
+    displayChar = newInput.replace(/\s+/g, ' ');
+    if (!this.hasRebusCells || !multiLetterMode) {
+      displayChar = newInput.substr(0, this.langMaxCharCodes);
+    }
+    const oldLetter = gridCell.currLetter;
+    const wasTentative = gridCell.isTentative;
+    usedForDgmless = this.handleDgmlessSpecialKey(gridCell, displayChar);
+    if (usedForDgmless) {
+      displayChar = '';
+      this.gridInput.value = '';
+    } else if (gridCell.isDgmless && oldLetter == '1') {
+      /** If a block is present, simply advance */
+      this.gridInput.value = '';
+      this.advanceCursor();
+      return;
+    }
+    displayChar = displayChar.toUpperCase();
+    isSpace = (displayChar == ' ');
+    if (isSpace) {
+      displayChar = '';
+    }
+    if ((displayChar && !usedForDgmless &&
+          !this.isValidDisplayChar(displayChar)) ||
+        (gridCell.isDgmless && !usedForDgmless && oldLetter == '1')) {
+      // restore
+      this.gridInput.value = this.isPrefillOrDgmlessBlock(gridCell) ? '' :
+          this.stateToDisplayChar(gridCell.currLetter);
+      return;
+    }
+    const stateChar = this.displayToStateChar(displayChar);
+    console.assert(stateChar != '1');
+    if (!usedForDgmless) {
+      this.setCellLetter(gridCell, stateChar, false);
+    }
+    if (!wasTentative && oldLetter != '0' && oldLetter != '?' &&
+        oldLetter != gridCell.currLetter &&
+        displayChar != '' && stateChar != '0' && this.hltOverwrittenMillis > 0) {
+      if (!gridCell.overwritten) {
+        /**
+         * We have newly overwritten an existing non-blank letter with a new
+         * non-blank letter.
+         */
+        gridCell.overwritten = oldLetter;
+        gridCell.cellText.classList.add('xlv-overwritten');
+        gridCell.overwrittenT = setTimeout(
+            this.expireOverwrite.bind(this, gridCell), this.hltOverwrittenMillis);
+      } else if (gridCell.overwritten == stateChar) {
+        this.expireOverwrite(gridCell);
+      }
     }
   }
 
@@ -8429,7 +8603,7 @@ Exolve.prototype.handleGridInput = function() {
 
   this.updateAndSaveState();
 
-  if (!multiLetterMode && !usedForDgmless &&
+  if (!multiLetterMode && !usedForDgmless && !toggledTentative &&
       (this.isValidDisplayChar(displayChar) || isSpace)) {
     this.advanceCursor();
   }
@@ -8439,6 +8613,188 @@ Exolve.prototype.deactivator = function() {
   this.deactivateCurrCell();
   this.deactivateCurrClue();
   this.usingGnav = false;
+}
+
+Exolve.prototype.hideCellContextMenu = function() {
+  if (this.cellContextMenu) {
+    this.cellContextMenu.style.display = 'none';
+  }
+  if (this.ctxDismissHandler) {
+    document.removeEventListener('pointerdown', this.ctxDismissHandler, true);
+    window.removeEventListener('scroll', this.ctxDismissHandler, true);
+    this.ctxDismissHandler = null;
+  }
+  if (this.ctxKeyHandler) {
+    document.removeEventListener('keydown', this.ctxKeyHandler, true);
+    this.ctxKeyHandler = null;
+  }
+}
+
+Exolve.prototype.showCellContextMenu = function(row, col, e) {
+  if (!this.notTemp || !this.frame) {
+    return;
+  }
+  if (row < 0 || row >= this.gridHeight || col < 0 || col >= this.gridWidth) {
+    return;
+  }
+  const gridCell = this.grid[row][col];
+  if (!gridCell || (!gridCell.isLight && !gridCell.isDgmless)) {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  this.hideCellContextMenu();
+
+  if (!this.atCurr(row, col) || this.activeCells.length == 0) {
+    this.activateCell(row, col);
+  }
+
+  const items = [];
+  if (!(this.allowChars && this.allowChars['?'])) {
+    const canTentative = this.canToggleTentative(gridCell);
+    items.push({
+      label: gridCell.isTentative ?
+          this.textLabels['ctx-unmark-tentative'] :
+          this.textLabels['ctx-mark-tentative'],
+      shortcut: '?',
+      disabled: !canTentative,
+      action: () => {
+        this.setCellLetter(gridCell, gridCell.currLetter, !gridCell.isTentative);
+        this.updateActiveCluesState();
+        this.updateAndSaveState();
+        this.refocus();
+      }
+    });
+  }
+  if (!this.clearButton.disabled) {
+    items.push({
+      label: this.textLabels['ctx-clear-light'],
+      shortcut: 'Ctrl/Cmd-q',
+      action: () => { this.clearCurr(); }
+    });
+  }
+  const canCheck = !this.hasUnsolvedCells && !this.checkButton.disabled &&
+      this.checkButton.style.display != 'none';
+  if (canCheck) {
+    items.push({
+      label: this.textLabels['ctx-check-light'],
+      shortcut: '',
+      action: () => { this.checkCurr(); }
+    });
+    const canCheckCell = !gridCell.prefill &&
+        gridCell.currLetter != '0' && gridCell.currLetter != '?';
+    items.push({
+      label: this.textLabels['ctx-check-cell'],
+      shortcut: '',
+      disabled: !canCheckCell,
+      action: () => { this.checkCell(); }
+    });
+  }
+  const notesAvailable = this.notesToggler && this.notesToggler.offsetParent;
+  if (notesAvailable) {
+    const clue = this.currParentClue();
+    if (clue && clue.notesInput) {
+      items.push({
+        label: this.textLabels['ctx-mark-fave'],
+        shortcut: '*',
+        action: () => { this.markAsFave(); }
+      });
+    }
+    items.push({
+      label: this.textLabels['ctx-edit-notes'],
+      shortcut: 'Ctrl/Cmd-/',
+      action: () => { this.focusOnNotes(); }
+    });
+  }
+  if (gridCell.isDgmless) {
+    items.push({
+      label: this.textLabels['ctx-toggle-block'],
+      shortcut: 'Space',
+      action: () => {
+        this.toggleDgmlessBlock(gridCell);
+        this.updateActiveCluesState();
+        this.updateAndSaveState();
+        this.refocus();
+      }
+    });
+  }
+  if (gridCell.isDgmless && this.dgmlessBars) {
+    items.push({
+      label: this.textLabels['ctx-toggle-bar-under'],
+      shortcut: '_',
+      action: () => {
+        this.toggleDgmlessBar(gridCell, false);
+        this.updateAndSaveState();
+        this.refocus();
+      }
+    });
+    items.push({
+      label: this.textLabels['ctx-toggle-bar-after'],
+      shortcut: '|',
+      action: () => {
+        this.toggleDgmlessBar(gridCell, true);
+        this.updateAndSaveState();
+        this.refocus();
+      }
+    });
+  }
+  if (items.length == 0) {
+    return;
+  }
+
+  if (!this.cellContextMenu) {
+    this.cellContextMenu = document.createElement('div');
+    this.cellContextMenu.className = 'xlv-context-menu';
+    this.cellContextMenu.style.display = 'none';
+    this.frame.appendChild(this.cellContextMenu);
+  }
+  this.cellContextMenu.innerHTML = '';
+  for (const item of items) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'xlv-context-menu-item';
+    btn.disabled = !!item.disabled;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = item.label;
+    btn.appendChild(labelSpan);
+    if (item.shortcut) {
+      const scSpan = document.createElement('span');
+      scSpan.className = 'xlv-context-menu-shortcut';
+      scSpan.textContent = item.shortcut;
+      btn.appendChild(scSpan);
+    }
+    if (!item.disabled) {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.hideCellContextMenu();
+        item.action();
+      });
+    }
+    this.cellContextMenu.appendChild(btn);
+  }
+
+  const menu = this.cellContextMenu;
+  menu.style.left = e.clientX + 'px';
+  menu.style.top = e.clientY + 'px';
+  menu.style.display = 'block';
+  const left = Math.max(4, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 4));
+  const top = Math.max(4, Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 4));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+
+  this.ctxDismissHandler = (ev) => {
+    if (ev.type == 'scroll' || !menu.contains(ev.target)) {
+      this.hideCellContextMenu();
+    }
+  };
+  this.ctxKeyHandler = (ev) => {
+    if (ev.key == 'Escape') {
+      this.hideCellContextMenu();
+    }
+  };
+  document.addEventListener('pointerdown', this.ctxDismissHandler, true);
+  window.addEventListener('scroll', this.ctxDismissHandler, true);
+  document.addEventListener('keydown', this.ctxKeyHandler, true);
 }
 
 Exolve.prototype.createListeners = function() {
@@ -8459,6 +8815,9 @@ Exolve.prototype.createListeners = function() {
   this.boundListeners['grid-cell-dblclick'] = this.enableMultiLetterEntry.bind(this);
 
   this.boundListeners['grid-cell-click'] = this.toggleCurrDirAndActivate.bind(this);
+  this.boundListeners['grid-cell-contextmenu'] = (e) => {
+    this.showCellContextMenu(this.currRow, this.currCol, e);
+  };
 
   this.boundListeners['deactivator'] = this.deactivator.bind(this);
   this.boundListeners['prev'] = this.cnavPrev.bind(this);
@@ -8482,6 +8841,9 @@ Exolve.prototype.bindListeners = function() {
 
   this.gridInputWrapper.addEventListener('click', this.boundListeners['grid-cell-click']);
   this.gridInputWrapper.addEventListener('dblclick', this.boundListeners['grid-cell-dblclick']);
+  if (this.notTemp) {
+    this.gridInputWrapper.addEventListener('contextmenu', this.boundListeners['grid-cell-contextmenu']);
+  }
 
   const boundDeactivator = this.boundListeners['deactivator'];
   this.background.addEventListener('click', boundDeactivator);
@@ -8722,6 +9084,10 @@ Exolve.prototype.displayGrid = function() {
 
       cellText.addEventListener('click', activator);
       cellRect.addEventListener('click', activator);
+      if (this.notTemp) {
+        cellGroup.addEventListener('contextmenu',
+            this.showCellContextMenu.bind(this, i, j));
+      }
 
       if (gridCell.hasCircle) {
         const cellCircle =
@@ -9098,7 +9464,8 @@ Exolve.prototype.isFull = function(clueIndex) {
   }
   for (const x of cells) {
     const gridCell = this.grid[x[0]][x[1]];
-    if (gridCell.currLetter == '0' || gridCell.currLetter == '?') {
+    if (gridCell.currLetter == '0' || gridCell.currLetter == '?' ||
+        gridCell.isTentative) {
       return false;
     }
   }
@@ -9211,7 +9578,8 @@ Exolve.prototype.clearAll = function(conf=true) {
   let message = this.textLabels['confirm-clear-all'];
   let clearingPls = false;
   if (this.hasPlaceholders) {
-    if (this.numCellsFilled == this.numCellsPrefilled) {
+    if (this.numCellsFilled == this.numCellsPrefilled &&
+        this.numCellsTentative == 0) {
       message = this.textLabels['confirm-clear-all-orphans2'];
       clearingPls = true;
     } else {
@@ -9287,7 +9655,7 @@ Exolve.prototype.updateAltsActive = function() {
   for (const [cellKey, cellAlt] of this.alts.cellToAlt) {
     const cell = JSON.parse(cellKey);
     const gridCell = this.grid[cell[0]][cell[1]];
-    if (gridCell.currLetter == cellAlt.letter) {
+    if (!gridCell.isTentative && gridCell.currLetter == cellAlt.letter) {
       this.alts.activeGroups.add(cellAlt.group);
     }
   }
@@ -9331,7 +9699,8 @@ Exolve.prototype.forceAlts = function(groups, inclusionBits) {
       const r = cell[0];
       const c = cell[1];
       const gridCell = this.grid[r][c];
-      if (!gridCell.currLetter || gridCell.currLetter == solution) {
+      if (!gridCell.currLetter ||
+          (gridCell.currLetter == solution && !gridCell.isTentative)) {
         continue;
       }
       this.setCellLetter(gridCell, solution);
@@ -9495,7 +9864,9 @@ Exolve.prototype.checkCurr = function() {
     const badDgmlessBars = this.getDgmlessBarsBadness(gridCell);
 
     const oldLetter = gridCell.currLetter;
-    const letterMatches = (this.getSolutionActive(x) == oldLetter);
+    const isTentative = gridCell.isTentative;
+    const letterMatches = !isTentative &&
+        (this.getSolutionActive(x) == oldLetter);
     if (letterMatches && !badDgmlessBars[0] && !badDgmlessBars[1]) {
       allCorrectNum++;
       continue;
@@ -9504,13 +9875,17 @@ Exolve.prototype.checkCurr = function() {
     if (this.cellNotLight && !this.atCurr(row, col)) {
       continue;
     }
+    if (this.cellNotLight && isTentative) {
+      alert(this.textLabels['tentative-check-alert']);
+      continue;
+    }
     if (badDgmlessBars[0]) {
       this.modifyDgmlessBar(gridCell, true, false);
     }
     if (badDgmlessBars[1]) {
       this.modifyDgmlessBar(gridCell, false, false);
     }
-    if (!letterMatches) {
+    if (!letterMatches && !isTentative) {
       this.setCellLetter(gridCell, '0');
       if (oldLetter == '1' && this.dgmlessSymmetry) {
         const symCell = this.symCell(row, col);
@@ -9546,8 +9921,9 @@ Exolve.prototype.checkAll = function(conf=true, erase=true) {
         continue;
       }
       const badDgmlessBars = this.getDgmlessBarsBadness(gridCell);
-      const letterMatches = (this.getSolutionActive([row,col]) ==
-                             gridCell.currLetter);
+      const isTentative = gridCell.isTentative;
+      const letterMatches = !isTentative &&
+          (this.getSolutionActive([row,col]) == gridCell.currLetter);
 
       if (letterMatches && !badDgmlessBars[0] && !badDgmlessBars[1]) {
         continue;
@@ -9560,7 +9936,7 @@ Exolve.prototype.checkAll = function(conf=true, erase=true) {
       if (badDgmlessBars[1]) {
         this.modifyDgmlessBar(gridCell, false, false);
       }
-      if (!letterMatches) {
+      if (!letterMatches && !isTentative) {
         this.setCellLetter(gridCell, '0');
         this.updateAltsActive();
       }
@@ -9677,7 +10053,7 @@ Exolve.prototype.revealCurr = function() {
     const oldLetter = gridCell.currLetter;
     const letter = this.getSolutionActive(x);
     if (letter && letter != '0' && letter != '?' &&
-        this.getSolutionActive(x) != oldLetter) {
+        (this.getSolutionActive(x) != oldLetter || gridCell.isTentative)) {
       this.setCellLetter(gridCell, letter);
       this.updateAltsActive();
     }
@@ -9731,7 +10107,8 @@ Exolve.prototype.revealAll = function(conf=true) {
       }
       const cell = [row, col];
       const solution = this.getSolutionActive(cell);
-      if (solution && solution != gridCell.currLetter) {
+      if (solution &&
+          (solution != gridCell.currLetter || gridCell.isTentative)) {
         this.setCellLetter(gridCell, solution);
         this.updateAltsActive();
       }
