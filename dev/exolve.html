@@ -9889,7 +9889,9 @@ Exolve.prototype.checkCurr = function() {
     clearTimeout(this.cellLightToggleTimer);
     this.cellLightToggleTimer = null;
   }
-  this.checkButton.innerHTML = this.textLabels['check'];
+  this.checkButton.innerHTML = `
+    <span class="xlv-width-large-text">${this.textLabels['check']}</span>
+    <span class="xlv-width-small-text">${this.textLabels['check-sml']}</span>`;
   let resetActiveCells = false;
   if (this.activeCells.length == 0 && this.currClueIndex &&
       !this.allCellsKnown(this.currClueIndex)) {
