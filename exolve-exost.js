@@ -196,24 +196,49 @@ class ExolveExost {
       ctr += 1;
       const idBase = randId + '-' + ctr;
 
-      tr.innerHTML = `
-        <td>
-          <a href="${item.url}" target="_blank">${item.id}</a>
-        </td>
-        <td>${item.title}</td>
-        <td>
-          <button id="${idBase}-u"
-            onclick="${this.varName}.copyURL('${item.url}', false, '${idBase}-u')"
-            title="Copy crossword URL">&#128279;</button>
-          <button id="${idBase}-e"
-            onclick="${this.varName}.copyURL('${item.url}', true, '${idBase}-e')"
-            title="Copy crossword iframe embed code">&lt;/&gt;</button>
-          <button onclick="${this.varName}.deleteCrossword('${item.id}')"
-            title="Delete crossword">&#128465;</button>
-        </td>
-        <td>${sizeKB}</td>
-        <td class="xst-small">${crup}</td>
-      `;
+      const tdId = document.createElement('td');
+      const a = document.createElement('a');
+      a.href = item.url;
+      a.target = '_blank';
+      a.textContent = item.id;
+      tdId.appendChild(a);
+      tr.appendChild(tdId);
+
+      const tdTitle = document.createElement('td');
+      tdTitle.textContent = item.title;
+      tr.appendChild(tdTitle);
+
+      const tdActions = document.createElement('td');
+      const btnUrl = document.createElement('button');
+      btnUrl.id = idBase + '-u';
+      btnUrl.title = 'Copy crossword URL';
+      btnUrl.innerHTML = '&#128279;';
+      btnUrl.addEventListener('click', () => this.copyURL(item.url, false, btnUrl.id));
+      tdActions.appendChild(btnUrl);
+
+      const btnEmbed = document.createElement('button');
+      btnEmbed.id = idBase + '-e';
+      btnEmbed.title = 'Copy crossword iframe embed code';
+      btnEmbed.textContent = '</>';
+      btnEmbed.addEventListener('click', () => this.copyURL(item.url, true, btnEmbed.id));
+      tdActions.appendChild(btnEmbed);
+
+      const btnDel = document.createElement('button');
+      btnDel.title = 'Delete crossword';
+      btnDel.innerHTML = '&#128465;';
+      btnDel.addEventListener('click', () => this.deleteCrossword(item.id));
+      tdActions.appendChild(btnDel);
+      tr.appendChild(tdActions);
+
+      const tdSize = document.createElement('td');
+      tdSize.textContent = sizeKB;
+      tr.appendChild(tdSize);
+
+      const tdDate = document.createElement('td');
+      tdDate.className = 'xst-small';
+      tdDate.innerHTML = crup;
+      tr.appendChild(tdDate);
+
       table.appendChild(tr);
     });
 
@@ -265,18 +290,24 @@ class ExolveExost {
    */
   copyURL(url, embed, eltId=null) {
     const text = embed ? this.iframeEmbed(url) : url;
-    navigator.clipboard.writeText(text);
-    if (eltId) {
-      const elt = document.getElementById(eltId);
-      if (elt) {
-        const saved = elt.innerHTML;
-        elt.innerHTML = '&#128203;';
-        elt.disabled = true;
-        setTimeout(() => {
-          elt.innerHTML = saved;
-          elt.disabled = false;
-        }, 1000);
+    const onCopied = () => {
+      if (eltId) {
+        const elt = document.getElementById(eltId);
+        if (elt) {
+          const saved = elt.innerHTML;
+          elt.innerHTML = '&#128203;';
+          elt.disabled = true;
+          setTimeout(() => {
+            elt.innerHTML = saved;
+            elt.disabled = false;
+          }, 1000);
+        }
       }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onCopied, (err) => {
+        console.log('Failed to copy URL to clipboard:', err);
+      });
     }
   }
 
@@ -372,6 +403,7 @@ class ExolveExost {
         this.tempElt = document.createElement("div");
         this.tempElt.id = this.tempEltId;
         this.tempElt.style.display = 'none';
+        document.body.appendChild(this.tempElt);
       }
       let tempPuz = null;
       try {
@@ -404,7 +436,7 @@ class ExolveExost {
       console.log('No exolve-id found in crossword specs.');
       return false;
     }
-    const id = match[1];
+    const id = match[1].trim();
     if (!this.idGoodForExost(id)) {
       this.uploadData = this.makeIdGoodForExost(this.uploadData, id);
     }
@@ -473,6 +505,10 @@ class ExolveExost {
         this.uploadStatusElt.innerHTML = 'Could not parse';
         this.uploadFileElt.value = '';
       }
+    });
+    fr.onerror = (() => {
+      this.uploadStatusElt.innerHTML = 'Failed to read file';
+      this.uploadFileElt.value = '';
     });
     this.uploadFileName = f.name;
     fr.readAsArrayBuffer(f);

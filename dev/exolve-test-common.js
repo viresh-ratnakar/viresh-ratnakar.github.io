@@ -76,6 +76,7 @@
     'test-4d-solved.html': { extra: checkNodirClues },
     'test-alternatives.html': { extra: checkAlternatives },
     'test-completion-notice.html': { expectedPuzzles: 2, extra: checkCompletionNotice },
+    'test-dark-mode.html': { extra: checkDarkMode },
     'test-diagramless-solved.html': { extra: checkDiagramless },
     'test-diagramless-unsolved.html': { extra: checkDiagramless },
     'test-diagramless-bars-solved.html': { extra: checkDiagramless },
@@ -637,9 +638,35 @@
     p.hideCellContextMenu();
   }
 
+  function checkDarkMode(puzzles, cfg, rec) {
+    const p = puzzles[0];
+    if (!p) return;
+    rec.check(p.colorScheme === p.darkColorScheme,
+      'dark mode selects darkColorScheme');
+    rec.check(p.colorScheme['concise-clue'] === 'pink',
+      'darkColorScheme sets concise-clue to pink');
+    rec.check(p.colorScheme['nav-button-bg-hover'] === '#330066',
+      'darkColorScheme sets nav-button-bg-hover to #330066');
+    rec.check(p.colorScheme['context-menu-hover'] === '#663366',
+      'darkColorScheme sets context-menu-hover to #663366');
+    rec.check(p.colorScheme['phone-kb-btn-text'] === 'whitesmoke',
+      'darkColorScheme sets phone-kb-btn-text to whitesmoke');
+
+    const editable = findEditableCell(p);
+    if (editable) {
+      const [r, c] = editable;
+      const fakeEvt = { clientX: 20, clientY: 20, preventDefault() {}, stopPropagation() {} };
+      p.showCellContextMenu(r, c, fakeEvt);
+      const menuColor = p.cellContextMenu ? getComputedStyle(p.cellContextMenu).color : '';
+      rec.check(p.brightness(menuColor) >= 155,
+        `dark mode context menu has light text color (got: ${menuColor})`);
+      p.hideCellContextMenu();
+    }
+  }
+
   function renderStandaloneBanner(pageName, rec) {
     const div = document.createElement('div');
-    div.style.cssText = 'font-family:sans-serif;padding:8px 12px;margin:8px;' +
+    div.style.cssText = 'font-family:sans-serif;padding:8px 12px;margin:8px;color:#000;' +
       'border:2px solid ' + (rec.fail ? '#c00;background:#fee' : '#080;background:#efe');
     let html = `<b>Exolve test (${pageName}):</b> ` +
       (rec.fail ? `FAILED (${rec.pass} passed, ${rec.fail} failed)` :

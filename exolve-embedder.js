@@ -27,15 +27,14 @@ class ExolveEmbedder {
     const urlParams = new URLSearchParams(window.location.search);
 
     for (const [key, value] of urlParams) {
-      const decodedValue = decodeURIComponent(value);
       if (key == 'crossword' || key == 'xwd') {
         if (this.crossword) {
           throw new Error('Multiple "crossword=" or "xwd=" keys found.');
         }
-        this.crossword = decodedValue;
+        this.crossword = value;
         continue;
       }
-      this.exolveOverrides += 'exolve-' + key + ': ' + decodedValue + '\n';
+      this.exolveOverrides += 'exolve-' + key + ': ' + value + '\n';
     }
     if (!this.crossword) {
       throw new Error('Must specify "?crossword=[puz/ipuz/exolve file]" (or ?xwd=...) in the URL.');
@@ -132,6 +131,6 @@ class ExolveEmbedder {
     this.showMessage('Could not interpret the data in [' + this.crossword + '] as a crossword.');
   }
   showMessage(msg) {
-    this.embedder.innerHTML = msg;
+    this.embedder.textContent = msg;
   }
 }

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content"/>
+<script src="exolve-test-common.js"></script>
+<link rel="stylesheet" type="text/css" href="exolve-m.css"/>
+<script src="exolve-m.js"></script>
+
+<title>Test-Dark-Mode</title>
+<style>
+  body {
+    background-color: #121212;
+    color: whitesmoke;
+  }
+</style>
+
+</head>
+<body>
+<script>
+createExolve(`
+======REPLACE WITH YOUR PUZZLE BELOW======
+
+exolve-begin
+  exolve-id: test-dark-mode
+  exolve-title: Test-Dark-Mode
+  exolve-setter: Gussalufz
+  exolve-copyright: 2027 Viresh Ratnakar
+  exolve-width: 5
+  exolve-height: 5
+  exolve-preamble:
+    A dark-mode test page with dark background and light foreground text.
+  exolve-grid:
+    C!@ALLS
+    R.A.T
+    AMP@LE
+    Z.S.E
+    YIELD
+  exolve-across:
+    1 ~{Calls}~ (5) Some anno in lightgreen.
+    4 ~{Ample}~ — a very long clue that tests concise clue rendering in dark mode when trimmed for brevity (5)
+    5 ~{Yield}~ (5)
+  exolve-down:
+    1 ~{Crazy}~ (5)
+    2 ~{Lapse}~ (5)
+    3 ~{Steed}~ (5)
+  exolve-nodir:
+    [A] Dark-mode orphan clue (5) [NIGHT]
+exolve-end
+
+======REPLACE WITH YOUR PUZZLE ABOVE======
+`);
+</script>
+</body>
+</html>

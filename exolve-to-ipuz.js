@@ -27,6 +27,9 @@ https://github.com/viresh-ratnakar/exolve
 
 function exolveToIpuzAddClue(xlvp, ci, cluesArray) {
   const clue = xlvp.clues[ci];
+  if (!clue) {
+    return;
+  }
   if (clue.reversed) {
     throw 'Reversed clues like ' + ci + ' are not supported';
   }
@@ -99,7 +102,7 @@ function exolveToIpuz(xlvp) {
     if (xlvp.hasNodirClues) {
       throw 'Nodir clues are not yet supported';
     }
-    if (xlvp.hasDgmlessCells > 1) {
+    if (xlvp.hasDgmlessCells) {
       throw 'This puzzle has diagramless cells';
     }
     if (xlvp.allowChars) {
@@ -141,7 +144,7 @@ function exolveToIpuz(xlvp) {
       ipuz.showenumerations = true;
     }
     if (!xlvp.hasUnsolvedCells) {
-      ipuz.solution = new Array(xlvp.gridGeight);
+      ipuz.solution = new Array(xlvp.gridHeight);
     }
     for (let i = 0; i < xlvp.gridHeight; i++) {
       ipuz.puzzle[i] = [];

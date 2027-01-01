@@ -106,9 +106,9 @@ exolveFromText = function(w, h, text, fname='') {
 
   const lines = exolveFromTextClean(text).split('\n');
 
-  const clueStartRE = /^\s*\d{1,2}(?!\d)/; /* 1 or 2 digits at the beginning */
-  const clueRE = /^\s*\d{1,2}(?!\d).*\([0-9, '-]+\)/;
-  const childRE = /^\s*\d{1,2}(?!\d)[\s\.:]*see /i;
+  const clueStartRE = /^\s*\d{1,3}(?!\d)/; /* 1 to 3 digits at the beginning */
+  const clueRE = /^\s*\d{1,3}(?!\d).*\([0-9, '-]+\)/;
+  const childRE = /^\s*\d{1,3}(?!\d)[\s\.:]*see /i;
   const wordsRE = /[a-zA-Z]+/;
   const copyrightRE = /^\s*(copyright|\(c\)|Ⓒ)/i;
   const titleAndSetterRE = /^\s*(.+)\sby\s(.+)/i; 
@@ -283,7 +283,7 @@ exolveFromTextClean = function(s) {
     if (nextNum < prevNum) {
       s = s.substr(0, downSplicedMatch.index) +
         downSplicedMatch[1] + downSplicedMatch[2] + downSplicedMatch[3] +
-        downSplicedMatch[4] + '(' + downSplicedMatch[5] + ')\nDown\n' +
+        downSplicedMatch[4] + downSplicedMatch[5] + '\nDown\n' +
         downSplicedMatch[6] + downSplicedMatch[7] +
         s.substr(downSplicedMatch.index + downSplicedMatch[0].length);
     }
@@ -610,6 +610,7 @@ ${sections.preamble}`;
   try {
     puz = new Exolve(tempSpecs, xlvpid, null, false, 0, 0, false);
   } catch (err) {
+    div.remove();
     const re = /^.*Invalid child ([AD][0-9][0-9]*) in ([AD][0-9][0-9]*)/i;
     const missingChild = err.toString().match(re);
     if (missingChild && missingChild.length == 3 &&
@@ -664,7 +665,7 @@ ${sections.preamble}`;
     let dnClues = '';
     for (const ci of puz.allClueIndices) {
       const clue = puz.clues[ci];
-      const fullClue = '\n' + clue.label + ' ' + clue.clue + (
+      const fullClue = '\n' + (clue.displayLabel || clue.label) + ' ' + clue.clue + (
           clue.anno ? ' ' + clue.anno : '');
       if (clue.dir == 'A') acClues += fullClue;
       else dnClues += fullClue;
@@ -676,9 +677,7 @@ ${sections.preamble}`;
   specs += clueSpecLines;
 
   const skeleton = new ExolveGridSkeleton(puz, specs);
-  if (exolvePuzzles && exolvePuzzles[xlvpid]) {
-    delete exolvePuzzles[xlvpid];
-  }
+  puz.destroy();
   div.remove();
 
   for (let r = 0; r < h; r++) {
@@ -686,7 +685,6 @@ ${sections.preamble}`;
       skeleton.grid[r][c] = '_';
     }
   }
-  maxwh = Math.max(w, h);
   for (let ci of puz.allClueIndices) {
     let clue = puz.clues[ci];
     let num = parseInt(clue.label);
@@ -798,7 +796,7 @@ exolveFromTextCreateWorker = function(candidates) {
   const workerCode = `
     importScripts('${scriptSrc}');
     onmessage = (e) => {
-      candidates = e.data || null;
+      const candidates = e.data || null;
       if (!candidates) {
         return;
       }
@@ -822,8 +820,10 @@ exolveFromTextCreateWorker = function(candidates) {
       postMessage({results: deduped});
     }
   `;
-  blob = new Blob([workerCode], {type: "text/javascript" });
-  const worker = new Worker(window.URL.createObjectURL(blob));
+  const blob = new Blob([workerCode], {type: "text/javascript" });
+  const blobUrl = window.URL.createObjectURL(blob);
+  const worker = new Worker(blobUrl);
+  window.URL.revokeObjectURL(blobUrl);
   worker.postMessage(JSON.parse(JSON.stringify(candidates)));
   return worker;
 }

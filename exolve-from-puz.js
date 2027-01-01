@@ -79,7 +79,9 @@ function exolveFromPuz(buffer, fname='') {
   document.body.appendChild(dummyContainer);
 
   // We use the Exolve code to figure out clue numbering:
-  const tempPuz = new Exolve(`
+  let tempPuz;
+  try {
+    tempPuz = new Exolve(`
   exolve-begin
   exolve-width: ${width}
   exolve-height: ${height}
@@ -88,11 +90,15 @@ function exolveFromPuz(buffer, fname='') {
 ${exolveGrid}
   exolve-end
   `, dummyId, null, false, 0, 0, false);
-
-  dummyContainer.remove();
+  } finally {
+    if (tempPuz) {
+      tempPuz.destroy();
+    }
+    dummyContainer.remove();
+  }
 
   offset += numCells;
-  nextNull = exolveFromPuzNextNull(buffer, offset);
+  let nextNull = exolveFromPuzNextNull(buffer, offset);
   const title = decoder.decode(buffer.slice(offset, nextNull)).trim();
   offset = nextNull + 1;
 

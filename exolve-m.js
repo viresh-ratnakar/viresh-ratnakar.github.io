@@ -84,7 +84,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.76, December 31, 2026';
+  this.VERSION = 'Exolve v1.77, January 1, 2027';
   this.id = '';
 
   /**
@@ -398,11 +398,13 @@ function Exolve(puzzleSpec,
     'phone-kb-btn-bg': '#fafafa',
     'phone-kb-btn-text': 'black',
     'phone-kb-btn-bg-active': '#ffb6b4',
+    'context-menu-hover': 'mistyrose',
   };
   this.darkColorScheme = {
     ...this.lightColorScheme,
     'currclue': 'black',
     'curr-unsolved': 'pink',
+    'concise-clue': 'pink',
     'active-clue': '#663366',
     'orphan': '#663300',
     'anno': 'lightgreen',
@@ -411,7 +413,13 @@ function Exolve(puzzleSpec,
     'small-button-text': 'lightgreen',
     'nav-button-border': 'whitesmoke',
     'nav-button-text': 'whitesmoke',
-
+    'nav-button-bg-hover': '#330066',
+    'phone-kb-bg': '#1c1c1c',
+    'phone-kb-btn-border': '#555555',
+    'phone-kb-btn-bg': '#333333',
+    'phone-kb-btn-text': 'whitesmoke',
+    'phone-kb-btn-bg-active': '#663366',
+    'context-menu-hover': '#663366',
   }
   this.colorScheme = this.lightColorScheme;
 
@@ -515,9 +523,9 @@ function Exolve(puzzleSpec,
     'zoom-msg': 'Apply zoom',
     'overwritten-msg': `
        Overwritten letters will briefly be coloured like
-       <b style="background:white;color:${this.colorScheme['overwritten-start']}">this</b>
-       (before fading back to 
-       <b style="background:white;color:${this.colorScheme['light-text']}">this</b>)
+       <b class="xlv-overwritten-sample-start">this</b>
+       (before fading back to
+       <b class="xlv-overwritten-sample-end">this</b>)
        just to draw your attention so that you can fix any accidental
        typing errors.`,
     'alts.hover': 'This is an alternative solution to the clue. Clicking on it ' +
@@ -786,8 +794,17 @@ function Exolve(puzzleSpec,
  */
 Exolve.prototype.destroy = function(deleteState=false) {
   this.hideCellContextMenu();
+  this.closePrintHtmlModal();
+  if (this.handleResizeTimer) {
+    clearTimeout(this.handleResizeTimer);
+    this.handleResizeTimer = null;
+  }
+  if (this.cellLightToggleTimer) {
+    clearTimeout(this.cellLightToggleTimer);
+    this.cellLightToggleTimer = null;
+  }
   if (this.phoneKB) {
-    this.phoneKB.die();
+    this.phoneKB.die(this);
     this.phoneKB = null;
   }
   if (this.frame) {
@@ -804,7 +821,11 @@ Exolve.prototype.destroy = function(deleteState=false) {
     this.windowListeners = {};
   }
   if (deleteState) {
-    window.localStorage.removeItem(this.stateKey());
+    try {
+      window.localStorage.removeItem(this.stateKey());
+    } catch (err) {
+      console.log('Could not remove saved state from localStorage:', err);
+    }
   }
 }
 
@@ -949,7 +970,7 @@ Exolve.prototype.init = function() {
                   style="display:none">
                 <p id="${this.prefix}-id" class="xlv-metadata">
                   <b>${this.textLabels['crossword-id']}:
-                     <span id="${this.prefix}-id-span"><span></b>
+                     <span id="${this.prefix}-id-span"></span></b>
                 </p>
                 <p id="${this.prefix}-metadata" class="xlv-metadata">
                   ${this.VERSION}
@@ -1365,7 +1386,7 @@ Exolve.prototype.init = function() {
     this.copyright = '';
   }
   this.smallPrint = document.getElementById(this.prefix + '-small-print');
-  for (credit of this.credits) {
+  for (const credit of this.credits) {
     this.smallPrint.insertAdjacentHTML('beforeend',
         '<div class="xlv-credit">' + credit + '</div>');
   }
@@ -1459,9 +1480,13 @@ Exolve.prototype.init = function() {
   this.clearAllButton.addEventListener('click', this.clearAllHandler.bind(this));
 
   this.checkButton = document.getElementById(this.prefix + '-check');
-  this.checkButton.addEventListener('mousedown', this.cellLightToggler.bind(
+  this.checkButton.addEventListener('pointerdown', this.cellLightToggler.bind(
     this, this.checkButton, this.textLabels['checkcell']));
-  this.checkButton.addEventListener('mouseup', this.checkCurr.bind(this));
+  this.checkButton.addEventListener('pointerleave',
+    this.cancelCellLightToggler.bind(this, this.checkButton, 'check'));
+  this.checkButton.addEventListener('pointercancel',
+    this.cancelCellLightToggler.bind(this, this.checkButton, 'check'));
+  this.checkButton.addEventListener('click', this.checkCurr.bind(this));
   this.checkcellButton = document.getElementById(this.prefix + '-checkcell');
   this.checkcellButton.addEventListener('click', this.checkCell.bind(this));
 
@@ -1472,9 +1497,13 @@ Exolve.prototype.init = function() {
   this.ninasButton.addEventListener('click', this.toggleNinas.bind(this));
 
   this.revealButton = document.getElementById(this.prefix + '-reveal');
-  this.revealButton.addEventListener('mousedown', this.cellLightToggler.bind(
+  this.revealButton.addEventListener('pointerdown', this.cellLightToggler.bind(
     this, this.revealButton, this.textLabels['revealcell']));
-  this.revealButton.addEventListener('mouseup', this.revealCurr.bind(this));
+  this.revealButton.addEventListener('pointerleave',
+    this.cancelCellLightToggler.bind(this, this.revealButton, 'reveal'));
+  this.revealButton.addEventListener('pointercancel',
+    this.cancelCellLightToggler.bind(this, this.revealButton, 'reveal'));
+  this.revealButton.addEventListener('click', this.revealCurr.bind(this));
   this.revealcellButton = document.getElementById(this.prefix + '-revealcell');
   this.revealcellButton.addEventListener('click', this.revealCell.bind(this));
 
@@ -1607,15 +1636,15 @@ Exolve.prototype.handleApplyZoom = function() {
   if (how == 'in') {
     ems += 0.1;
   } else if (how == 'out') {
-    ems = Math.max(0, ems - 0.1);
+    ems = Math.max(0.5, ems - 0.1);
   } else {
     ems = this.zoomDefaults[what];
   }
   ems = Math.round((ems + Number.EPSILON) * 10) / 10;
   this.zooms[what] = ems;
   const fontSize = '' + ems + 'em';
-  const root = document.documentElement;
-  root.style.setProperty(cssVar, fontSize);
+  const target = this.frame || document.documentElement;
+  target.style.setProperty(cssVar, fontSize);
   this.saveSettingsList([[cssVar, fontSize]]);
 }
 
@@ -1748,6 +1777,8 @@ class ExolveKB {
     }
     if (!ExolveKB.#instance) {
       ExolveKB.#instance = new ExolveKB(puz);
+    } else {
+      ExolveKB.#instance.puzSet.add(puz);
     }
     if (puz.hasDgmlessCells) {
       /** Show the extra row of keys by default */
@@ -1762,7 +1793,7 @@ class ExolveKB {
       return false;
     }
     const lang = (puz.language.toLowerCase() || 'en');
-    if (lang != 'en' && lang != 'en-US' && lang != 'en-GB') {
+    if (lang != 'en' && lang != 'en-us' && lang != 'en-gb') {
       console.log('ExolveKB unsupported: ' + puz.id + ' has lang=' + lang);
       return false;
     }
@@ -1832,6 +1863,7 @@ class ExolveKB {
   constructor(puz) {
     console.assert(puz);
     this.puz = puz;
+    this.puzSet = new Set([puz]);
     this.container = document.createElement("div");
     console.assert(this.container);
     this.container.classList.add("xlv-phone-kb");
@@ -1960,6 +1992,7 @@ class ExolveKB {
         btn.addEventListener("pointerdown", handlePress);
         btn.addEventListener("pointerup", handleRelease);
         btn.addEventListener("pointerleave", handleRelease);
+        btn.addEventListener("pointercancel", handleRelease);
 
         rowDiv.appendChild(btn);
       });
@@ -1981,7 +2014,17 @@ class ExolveKB {
   /**
    * die() is called from destroy() on Exolve objects.
    */
-  die() {
+  die(puz=null) {
+    if (puz) {
+      this.puzSet.delete(puz);
+      if (this.puz === puz) {
+        this.hide();
+        this.puz = null;
+      }
+      if (this.puzSet.size > 0) {
+        return;
+      }
+    }
     if (this.container) {
       this.container.remove();
       this.container = null;
@@ -2118,15 +2161,15 @@ Exolve.prototype.parseNumPair = function(s) {
  */
 Exolve.prototype.parseOverall = function() {
   this.specLines = []  // Blank lines are not included in this array.
-  let rawLines = this.puzzleText.trim().split('\n');
+  let rawLines = this.puzzleText.trim().split(/\r?\n/);
   for (let rawLine of rawLines) {
     let cIndex = rawLine.indexOf('#');
     /**
      * A # followed by a non-space/non-eol character is not a comment marker.
      * A # preceded by a non-space (+ non-start) is also not a comment marker.
      */
-    while (cIndex >= 0 && cIndex + 1 < rawLine.length &&
-           ((rawLine.charAt(cIndex + 1) != ' ') ||
+    while (cIndex >= 0 &&
+           ((cIndex + 1 < rawLine.length && rawLine.charAt(cIndex + 1) != ' ') ||
              (cIndex > 0 && rawLine.charAt(cIndex - 1) != ' '))){
       cIndex = rawLine.indexOf('#', cIndex + 1);
     }
@@ -2190,7 +2233,7 @@ Exolve.prototype.parseOverall = function() {
       const parts = this.parseNumPair(parsedSec.value);
       this.boxW = parts[0];
       this.boxH = parts[1];
-      if (this.boxW <= 9 || this.boxH <= 0) {
+      if (this.boxW <= 9 || this.boxH <= 9) {
         this.throwErr('exolve-grid-bounds: <w>, <h> must be >= 10');
       }
       this.boxWHGiven = true;
@@ -2676,8 +2719,8 @@ Exolve.prototype.redisplayQuestions = function() {
 }
 
 Exolve.prototype.parseSubmit = function(s) {
-  let parts = s.split(' ')
-  if (s.length < 2) {
+  let parts = s.trim().split(/\s+/)
+  if (parts.length < 2) {
     this.throwErr('Submit must have a URL and a param name for the solution')
   }
   this.submitURL = parts[0]
@@ -2886,12 +2929,15 @@ Exolve.prototype.parseOption = function(s) {
         this.throwErr('Non-numeric Exolve property: ' + key);
       }
       const val = parseFloat(kv[1]);
+      if (isNaN(val)) {
+        this.throwErr('Unexpected val in exolve-option: ' + kv[0] + ': ' + kv[1]);
+      }
       this[key] = val;
       continue;
     }
     if (kv[0] == 'allow-chars') {
       if (!this.allowChars) this.allowChars = {};
-      for (c of kv[1]) {
+      for (const c of kv[1]) {
         if (/\s/.test(c)) continue;
         this.allowChars[c] = true;
         if (this.SPECIAL_STATE_CHARS.hasOwnProperty(c)) {
@@ -3077,7 +3123,7 @@ Exolve.prototype.parseAndDisplayPS = function() {
   if (!psText) {
     return;
   }
-  psHTML = `<div id='${this.prefix}-postscript'
+  const psHTML = `<div id='${this.prefix}-postscript'
     class='xlv-postscript'><hr> ${psText} </div>`;
   this.frame.insertAdjacentHTML('beforeend', psHTML);
 }
@@ -3132,7 +3178,7 @@ Exolve.prototype.parseRelabel = function() {
     return;
   }
   const relabelLines = relabelText.split('\n');
-  for (specLine of relabelLines) {
+  for (const specLine of relabelLines) {
     const colon = specLine.indexOf(':');
     if (colon < 0) {
       this.throwErr('Line in exolve-relabel does not look like ' +
@@ -3752,7 +3798,7 @@ Exolve.prototype.maybeReverseLight = function(cells) {
 
 Exolve.prototype.inferClueCellsFromStartCell = function(clue) {
   if (!clue || !clue.startCell || clue.enumLen <= 1) {
-    false;
+    return false;
   }
   const dir = clue.dir;
   const prop = ((dir == 'A') ? 'startsAcrossClue' :
@@ -4174,20 +4220,20 @@ Exolve.prototype.parseDir = function(s, matchSpecial=false) {
       if (lcs.startsWith(' across')) {
         specSkip = 7;
         specDir = 'A';
-      } else if (lcs.startsWith(' a')) {
-        specSkip = 2;
-        specDir = 'A';
       } else if (lcs.startsWith(' ac')) {
         specSkip = 3;
+        specDir = 'A';
+      } else if (lcs.startsWith(' a')) {
+        specSkip = 2;
         specDir = 'A';
       } else if (lcs.startsWith(' down')) {
         specSkip = 5;
         specDir = 'D';
-      } else if (lcs.startsWith(' d')) {
-        specSkip = 2;
-        specDir = 'D';
       } else if (lcs.startsWith(' dn')) {
         specSkip = 3;
+        specDir = 'D';
+      } else if (lcs.startsWith(' d')) {
+        specSkip = 2;
         specDir = 'D';
       }
       if (specSkip > 0) {
@@ -4265,7 +4311,7 @@ Exolve.prototype.parseDir = function(s, matchSpecial=false) {
 // leadSpace
 Exolve.prototype.parseClueLabel = function(clueLine, consumeTrailing=true, isChild=false) {
   let parse = {dir: '', label: '', notLabel: true};
-  parse.hasChilden = false;
+  parse.hasChildren = false;
   parse.linkSep = '';
   parse.skip = 0;
   parse.leadSpace = '';
@@ -4328,7 +4374,7 @@ Exolve.prototype.parseClueLabel = function(clueLine, consumeTrailing=true, isChi
     // Look for ,/&/and/'/'
     // For &, /, and "and": only treat them as child indicators if followed by a
     // number.
-    commaParts = clueLine.match(/^\s*(?:,|(?:and|&|&amp;|&#038;|\/)\s*[1-9])/i);
+    const commaParts = clueLine.match(/^\s*(?:,|(?:and|&|&amp;|&#038;|\/)\s*[1-9])/i);
     if (commaParts && commaParts.length == 1) {
       parse.hasChildren = true;
       // Store the separator char in linkSep
@@ -4663,13 +4709,13 @@ Exolve.prototype.setClueCellsDgmless = function(clue) {
   }
   let row = clue.startCell[0];
   let col = clue.startCell[1];
-  let gridCell = this.grid[row][col];
-  gridCell.startsCluelabel = clue.label;
+  const startCell = this.grid[row][col];
+  startCell.startsClueLabel = clue.label;
   if (clue.dir == 'A') {
     let max = clue.enumLen > 0 ? Math.min(col + clue.enumLen, this.gridWidth) :
         this.gridWidth;
     for (let x = col; x < max; x++) {
-      gridCell = this.grid[row][x];
+      const gridCell = this.grid[row][x];
       if (gridCell.isLight && !gridCell.isDgmless) {
         gridCell.acrossClueLabel = clue.label;
         clue.cells.push([row, x]);
@@ -4680,12 +4726,12 @@ Exolve.prototype.setClueCellsDgmless = function(clue) {
         break;
       }
     }
-    gridCell.startsAcrossClue = clue.cells.slice();
+    startCell.startsAcrossClue = clue.cells.slice();
   } else if (clue.dir == 'D') {
     let max = clue.enumLen > 0 ? Math.min(row + clue.enumLen, this.gridHeight) :
         this.gridHeight;
     for (let x = row; x < max; x++) {
-      gridCell = this.grid[x][col];
+      const gridCell = this.grid[x][col];
       if (gridCell.isLight && !gridCell.isDgmless) {
         gridCell.downClueLabel = clue.label;
         clue.cells.push([x, col])
@@ -4696,7 +4742,7 @@ Exolve.prototype.setClueCellsDgmless = function(clue) {
         break;
       }
     }
-    gridCell.startsDownClue = clue.cells.slice();
+    startCell.startsDownClue = clue.cells.slice();
   }
 }
 
@@ -5083,6 +5129,9 @@ Exolve.prototype.deleteClue = function(clueIndex) {
     this.throwErr('Cannot delete non-A/D/Z clue ' + clueIndex)
   }
   let theClue = this.clues[clueIndex]
+  if (!theClue) {
+    this.throwErr('Cannot delete non-existent clue ' + clueIndex)
+  }
   if (theClue.parentClueIndex) {
     this.throwErr('Cannot delete clue ' + clueIndex + ' that has a parent')
   }
@@ -5335,8 +5384,8 @@ Exolve.prototype.clueSolutionsToGridSolutions = function() {
     const letters = [];
     for (const c of clue.solution) {
       const sc = this.displayToStateChar(c);
-      if (this.isValidStateChar(c)) {
-        letters.push(c);
+      if (this.isValidStateChar(sc)) {
+        letters.push(sc);
       }
     }
     if (letters.length == 0) continue;
@@ -5430,7 +5479,7 @@ Exolve.prototype.finalClueTweaks = function() {
     } else {
       label = label + ' ';
     }
-    cls = 'class="xlv-curr-clue-label xlv-clue-label"';
+    const cls = 'class="xlv-curr-clue-label xlv-clue-label"';
     if (!this.allCellsKnown(clueIndex)) {
       theClue.fullDisplayLabel = `<span class="xlv-clickable"><span
         id="${this.prefix}-curr-clue-label" ${cls}
@@ -5503,22 +5552,22 @@ Exolve.prototype.rcValid = function(r, c) {
  * exolve-force-*, set {hyphen,wordEnd}{ToRight,Below} in grid[i][j]s.
  */
 Exolve.prototype.setWordEndsAndHyphens = function() {
-  for (c of this.forcedSeps['force-hyphen-right']) {
+  for (const c of this.forcedSeps['force-hyphen-right']) {
     if (this.rcValid(c[0], c[1])) {
       this.grid[c[0]][c[1]].hyphenToRight = true
     }
   }
-  for (c of this.forcedSeps['force-hyphen-below']) {
+  for (const c of this.forcedSeps['force-hyphen-below']) {
     if (this.rcValid(c[0], c[1])) {
       this.grid[c[0]][c[1]].hyphenBelow = true
     }
   }
-  for (c of this.forcedSeps['force-bar-right']) {
+  for (const c of this.forcedSeps['force-bar-right']) {
     if (this.rcValid(c[0], c[1])) {
       this.grid[c[0]][c[1]].wordEndToRight = true
     }
   }
-  for (c of this.forcedSeps['force-bar-below']) {
+  for (const c of this.forcedSeps['force-bar-below']) {
     if (this.rcValid(c[0], c[1])) {
       this.grid[c[0]][c[1]].wordEndBelow = true
     }
@@ -5829,7 +5878,7 @@ Exolve.prototype.getSurroundingBG = function() {
   let elem = this.frame.parentElement;
   let bg = null;
   while (elem) {
-    thisBg = getComputedStyle(elem).backgroundColor;
+    const thisBg = getComputedStyle(elem).backgroundColor;
     if (thisBg === transparent || thisBg === transparentIE11) {
       elem = elem.parentElement;
     } else {
@@ -5904,9 +5953,11 @@ Exolve.prototype.applyStyles = function() {
       color: ${this.colorScheme['nav-button-text']};
     }
     #${this.prefix}-frame .xlv-nav-button:hover {
-      border: 1px solid ${this.colorScheme['button-hover']};
+      border: 1px solid ${this.colorScheme === this.darkColorScheme ?
+          this.colorScheme['nav-button-border'] : this.colorScheme['button-hover']};
       background: ${this.colorScheme['nav-button-bg-hover']};
-      color: ${this.colorScheme['button-hover']};
+      color: ${this.colorScheme === this.darkColorScheme ?
+          this.colorScheme['nav-button-text'] : this.colorScheme['button-hover']};
     }
     #${this.prefix}-frame .xlv-button:disabled {
       background: gray;
@@ -5928,12 +5979,20 @@ Exolve.prototype.applyStyles = function() {
       animation-duration: ${this.hltOverwrittenMillis}ms;
       animation-name: ${this.prefix}-overwritten-anim;
     }
+    #${this.prefix}-frame .xlv-overwritten-sample-start {
+      background: ${this.colorScheme['cell']};
+      color: ${this.colorScheme['overwritten-start']};
+    }
+    #${this.prefix}-frame .xlv-overwritten-sample-end {
+      background: ${this.colorScheme['cell']};
+      color: ${this.colorScheme['light-text']};
+    }
     #${this.prefix}-frame .xlv-context-menu {
       background: ${this.colorScheme['currclue']};
-      color: ${this.darkMode ? 'whitesmoke' : 'black'};
+      color: inherit;
     }
     #${this.prefix}-frame .xlv-context-menu-item:not(:disabled):hover {
-      background: ${this.colorScheme['active-clue']};
+      background: ${this.colorScheme['context-menu-hover']};
     }
   `;
 }
@@ -6042,7 +6101,7 @@ Exolve.prototype.renderClueSpan = function(clue, elt, inCurrClue=false) {
     idx = clueText.indexOf('~{', endIdx);
   }
   html += clueText.substr(endIdx);
-  html += '</span">';
+  html += '</span>';
   elt.innerHTML = html;
   if (inCurrClue) {
     return;
@@ -6135,7 +6194,7 @@ ExolveHints.prototype.updateHints = function() {
   const hints = this.container.getElementsByClassName('xlv-hint');
   if (hints.length == 0) return;
   console.assert(hints.length == this.hints.length,
-                 hints.legnth, this.hints.length);
+                 hints.length, this.hints.length);
   for (let i = 0; i < this.hintsShown; i++) {
     hints[i].style.display = '';
   }
@@ -6152,7 +6211,7 @@ ExolveHints.prototype.updateHints = function() {
 }
 
 ExolveHints.prototype.needsScrolling = function() {
-  return !this.container.classList.contains('xlv-question') &&
+  return !this.container.closest('.xlv-question') &&
          (this.xlv.currClue.scrollHeight > this.xlv.currClue.clientHeight);
 }
 
@@ -6366,6 +6425,7 @@ Exolve.prototype.displayClues = function() {
     const emsStyle = '' + ems + 'em';
     this.acrossPanel.style.maxHeight = emsStyle;
     this.downPanel.style.maxHeight = emsStyle;
+    this.z3dPanel.style.maxHeight = emsStyle;
     this.nodirPanel.style.maxHeight = emsStyle;
     for (let p of extraPanels) {
       p.style.maxHeight = emsStyle;
@@ -6420,7 +6480,7 @@ Exolve.prototype.getViewportDim = function() {
  *   --font-size
  */
 Exolve.prototype.setCSSVars = function() {
-  const root = document.documentElement;
+  const root = this.frame || document.documentElement;
   root.style.setProperty('--default-grid-width',
       '' + this.DEFAULT_GRID_WIDTH + 'px');
   root.style.setProperty('--min-grid-width',
@@ -6589,10 +6649,9 @@ Exolve.prototype.maybeResizeGrid = function() {
   this.computeGridSize();
   const activeElement = document.activeElement;
   this.redisplayGrid();
-  this.restoreState();
   if (this.usingGnav) {
     this.activateCell(this.currRow, this.currCol);
-  } else {
+  } else if (this.currClueIndex) {
     /** force nav */
     const temp = this.currClueIndex;
     this.currClueIndex = '';
@@ -6850,6 +6909,14 @@ Exolve.prototype.resetState = function() {
       const gridCell = this.grid[i][j];
       if (gridCell.isLight || gridCell.isDgmless) {
         this.setCellLetter(gridCell, '0');
+        if (gridCell.isDgmless && this.dgmlessBars) {
+          if (this.hasDgmlessBarProp(gridCell, true)) {
+            this.modifyDgmlessBar(gridCell, true, false);
+          }
+          if (this.hasDgmlessBarProp(gridCell, false)) {
+            this.modifyDgmlessBar(gridCell, false, false);
+          }
+        }
       }
     }
   }
@@ -6859,6 +6926,7 @@ Exolve.prototype.resetState = function() {
 // Returns true upon success.
 Exolve.prototype.parseState = function(state) {
   const parsedState = [];  /** Has entries for only light cells */
+  const parsedBars = [];
   state = state.trim();
   if (!state) {
     return false;
@@ -6889,9 +6957,7 @@ Exolve.prototype.parseState = function(state) {
         }
         if (gridCell.prefill) {
           parsedState.push([gridCell.solution, false]);
-          continue;
-        }
-        if (letter == '1') {
+        } else if (letter == '1') {
            if (!gridCell.isDgmless) {
              this.log('Unexpected ⬛ in non-diagramless location');
              return false;
@@ -6906,13 +6972,11 @@ Exolve.prototype.parseState = function(state) {
            parsedState.push([letter, isTentative && letter != '0']);
         }
         if (gridCell.isDgmless && this.dgmlessBars) {
-          if (this.hasDgmlessBarProp(gridCell, true) &&
-              (state.charAt(index++) == '1')) {
-            this.modifyDgmlessBar(gridCell, true, true);
+          if (this.hasDgmlessBarProp(gridCell, true)) {
+            parsedBars.push([gridCell, true, state.charAt(index++) == '1']);
           }
-          if (this.hasDgmlessBarProp(gridCell, false) &&
-              (state.charAt(index++) == '1')) {
-            this.modifyDgmlessBar(gridCell, false, true);
+          if (this.hasDgmlessBarProp(gridCell, false)) {
+            parsedBars.push([gridCell, false, state.charAt(index++) == '1']);
           }
         }
       } else {
@@ -6934,6 +6998,9 @@ Exolve.prototype.parseState = function(state) {
         this.setCellLetter(gridCell, letter, isTentative);
       }
     }
+  }
+  for (const [gridCell, isBarAfter, isOn] of parsedBars) {
+    this.modifyDgmlessBar(gridCell, isBarAfter, isOn);
   }
   this.adjustRebusFonts();
   console.assert(parsedState.length == pi, parsedState, pi);
@@ -6960,7 +7027,12 @@ Exolve.prototype.restoreState = function() {
   this.resetState();
   let foundState = false;
 
-  let lsVal = window.localStorage.getItem(this.stateKey());
+  let lsVal = null;
+  try {
+    lsVal = window.localStorage.getItem(this.stateKey());
+  } catch (err) {
+    lsVal = null;
+  }
   if (lsVal) {
     try {
       let decoded = JSON.parse(lsVal);
@@ -7283,11 +7355,12 @@ Exolve.prototype.gnavToInner = function(cell, dir) {
   }
   if (activeClueIndex != '') {
     if (!this.clues[activeClueIndex]) {
+      const expectedDir = activeClueIndex.charAt(0);
       activeClueIndex = '';
       if (this.offNumClueIndices[activeClueLabel]) {
         for (const ci of this.offNumClueIndices[activeClueLabel]) {
           if (ci.charAt(0) == 'X' ||
-              ci.charAt(0) == activeClueIndex.charAt(0)) {
+              ci.charAt(0) == expectedDir) {
             activeClueIndex = ci;
             break;
           }
@@ -7555,7 +7628,7 @@ Exolve.prototype.cnavToInner = function(activeClueIndex, grabFocus = false) {
   }
 
   const currLab = document.getElementById(this.prefix + '-curr-clue-label');
-  if (currLab.parentElement.classList.contains('xlv-clickable')) {
+  if (currLab && currLab.parentElement.classList.contains('xlv-clickable')) {
     currLab.addEventListener(
         'click', this.toggleClueSolvedState.bind(this, this.currClueIndex));
   }
@@ -7584,6 +7657,7 @@ Exolve.prototype.gnavIsClueless = function() {
   }
   let aIndex = '';
   let dIndex = '';
+  let zIndex = '';
   return (gridCell.isDgmless ||
      (this.currDir == 'A' &&
       (!gridCell.acrossClueLabel ||
@@ -7763,8 +7837,8 @@ Exolve.prototype.addPlaceholderBlank = function(
     len = placeholder.length;
   }
   html = html + ' class="xlv-nobr">' +
-    '<input size="' + len + '" + style="max-width:' + len + 'ch"' +
-    '" class="xlv-incluefill" placeholder="' + placeholder +
+    '<input size="' + len + '" style="max-width:' + len + 'ch"' +
+    ' class="xlv-incluefill" placeholder="' + placeholder +
     '" type="text" ' +
     'title="' + this.textLabels['placeholder.hover'] + '" ' +
     'autocomplete="off" spellcheck="off"></input>'
@@ -7968,7 +8042,7 @@ Exolve.prototype.handleKeyUpInner = function(key, shift=false) {
     return true;
   }
   if (key == 46) { // delete key
-    if (gridCell && gridCell.isLight &&
+    if (gridCell && (gridCell.isLight || gridCell.isDgmless) &&
         !this.isPrefillOrDgmlessBlock(gridCell)) {
       this.clearCell(this.currRow, this.currCol);
       this.updateActiveCluesState();
@@ -8044,12 +8118,15 @@ Exolve.prototype.handleKeyDown = function(e) {
   let key = e.which || e.keyCode;
   this.lastKeyHadShift = e.shiftKey;
   const isCtrl = e.ctrlKey || e.metaKey;
-  if (key == 9) {
+  const inOtherInput = e.target && e.target !== this.gridInput &&
+      (e.target.tagName == 'INPUT' || e.target.tagName == 'TEXTAREA' ||
+       e.target.tagName == 'SELECT' || e.target.isContentEditable);
+  if (key == 9 && !inOtherInput) {
     if (this.handleKeyUpInner(key, e.shiftKey)) {
       // Tab input got used already.
       e.preventDefault()
     }
-  } else if (isCtrl && (e.key == 'q' || e.key == 'Q')) {
+  } else if (!inOtherInput && isCtrl && (e.key == 'q' || e.key == 'Q')) {
     this.muzzleEvent(e);
     if (e.key == 'Q') {
       this.clearAll();
@@ -8120,20 +8197,20 @@ Exolve.prototype.toggleClueSolvedState = function(clueIndex) {
   if (!clue || !clue.clueTR) {
     return;
   }
-  const hasSolvedClass = clue.clueTR.classList.contains('xlv-solved');
-  let currLab = null;
-  if (clueIndex == this.currClueIndex) {
-    currLab = document.getElementById(this.prefix + '-curr-clue-label');
-  }
-  if (hasSolvedClass) {
-    clue.clueTR.classList.remove('xlv-solved');
-    if (currLab) {
-      currLab.classList.remove('xlv-solved');
+  const markSolved = !clue.clueTR.classList.contains('xlv-solved');
+  const linked = this.getLinkedClues(clueIndex);
+  const indices = linked.length > 0 ? linked : [clueIndex];
+  for (const ci of indices) {
+    const c = this.clues[ci];
+    if (!c || !c.clueTR) {
+      continue;
     }
-  } else {
-    clue.clueTR.classList.add('xlv-solved');
+    c.clueTR.classList.toggle('xlv-solved', markSolved);
+  }
+  if (indices.includes(this.currClueIndex)) {
+    const currLab = document.getElementById(this.prefix + '-curr-clue-label');
     if (currLab) {
-      currLab.classList.add('xlv-solved');
+      currLab.classList.toggle('xlv-solved', markSolved);
     }
   }
 }
@@ -8307,7 +8384,7 @@ Exolve.prototype.enableMultiLetterEntry = function() {
     return;
   }
   const gridCell = this.currCell();
-  if (!gridCell || !gridCell.isLight || gridCell.noRebus) {
+  if (!gridCell || (!gridCell.isLight && !gridCell.isDgmless) || gridCell.noRebus) {
     return;
   }
   this.multiLetterCellRow = this.currRow;
@@ -8530,7 +8607,7 @@ Exolve.prototype.handleGridInput = function() {
     }
     displayChar = newInput.replace(/\s+/g, ' ');
     if (!this.hasRebusCells || !multiLetterMode) {
-      displayChar = newInput.substr(0, this.langMaxCharCodes);
+      displayChar = displayChar.substr(0, this.langMaxCharCodes);
     }
     const oldLetter = gridCell.currLetter;
     const wasTentative = gridCell.isTentative;
@@ -8597,7 +8674,7 @@ Exolve.prototype.handleGridInput = function() {
   if (otherClues) {
     cluesAffected = cluesAffected.concat(otherClues);
   }
-  for (ci of cluesAffected) {
+  for (const ci of cluesAffected) {
     this.updateClueState(ci, false, null, true);
   }
 
@@ -8646,6 +8723,7 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
   this.hideCellContextMenu();
 
   if (!this.atCurr(row, col) || this.activeCells.length == 0) {
+    this.usingGnav = true;
     this.activateCell(row, col);
   }
 
@@ -8681,8 +8759,11 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
       shortcut: '',
       action: () => { this.checkCurr(); }
     });
-    const canCheckCell = !gridCell.prefill &&
-        gridCell.currLetter != '0' && gridCell.currLetter != '?';
+    const hasDgmlessBar = gridCell.isDgmless && this.dgmlessBars &&
+        ((gridCell.dgmlessBarAfter && gridCell.dgmlessBarAfter.style.display != 'none') ||
+         (gridCell.dgmlessBarUnder && gridCell.dgmlessBarUnder.style.display != 'none'));
+    const canCheckCell = (!gridCell.prefill &&
+        gridCell.currLetter != '0' && gridCell.currLetter != '?') || hasDgmlessBar;
     items.push({
       label: this.textLabels['ctx-check-cell'],
       shortcut: '',
@@ -8696,7 +8777,7 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
     if (clue && clue.notesInput) {
       items.push({
         label: this.textLabels['ctx-mark-fave'],
-        shortcut: '*',
+        shortcut: 'Ctrl/Cmd-*',
         action: () => { this.markAsFave(); }
       });
     }
@@ -8745,6 +8826,7 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
   if (!this.cellContextMenu) {
     this.cellContextMenu = document.createElement('div');
     this.cellContextMenu.className = 'xlv-context-menu';
+    this.cellContextMenu.setAttribute('role', 'menu');
     this.cellContextMenu.style.display = 'none';
     this.frame.appendChild(this.cellContextMenu);
   }
@@ -8753,6 +8835,7 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'xlv-context-menu-item';
+    btn.setAttribute('role', 'menuitem');
     btn.disabled = !!item.disabled;
     const labelSpan = document.createElement('span');
     labelSpan.textContent = item.label;
@@ -8789,7 +8872,20 @@ Exolve.prototype.showCellContextMenu = function(row, col, e) {
   };
   this.ctxKeyHandler = (ev) => {
     if (ev.key == 'Escape') {
+      ev.preventDefault();
       this.hideCellContextMenu();
+      this.refocus();
+    } else if (ev.key == 'ArrowDown' || ev.key == 'ArrowUp') {
+      const enabled = Array.from(
+          menu.querySelectorAll('.xlv-context-menu-item:not(:disabled)'));
+      if (enabled.length > 0) {
+        ev.preventDefault();
+        const curIdx = enabled.indexOf(document.activeElement);
+        const delta = (ev.key == 'ArrowDown') ? 1 : -1;
+        const nextIdx = (curIdx < 0) ? (delta > 0 ? 0 : enabled.length - 1) :
+            (curIdx + delta + enabled.length) % enabled.length;
+        enabled[nextIdx].focus();
+      }
     }
   };
   document.addEventListener('pointerdown', this.ctxDismissHandler, true);
@@ -8913,7 +9009,7 @@ Exolve.prototype.adjustRebusFonts = function() {
   for (let i = 0; i < this.gridHeight; i++) {
     for (let j = 0; j < this.gridWidth; j++) {
       const gridCell = this.grid[i][j];
-      if (!gridCell.isLight) {
+      if (!gridCell.isLight && !gridCell.isDgmless) {
         continue;
       }
       const displayChar = this.stateToDisplayChar(gridCell.currLetter);
@@ -8944,6 +9040,9 @@ Exolve.prototype.displayGridBackground = function() {
         this.boxW, this.boxH, this.colorScheme['background']);
   }
   this.svg.appendChild(this.background);
+  if (this.boundListeners && this.boundListeners['deactivator']) {
+    this.background.addEventListener('click', this.boundListeners['deactivator']);
+  }
 }
 
 Exolve.prototype.clearCellElements = function(cell) {
@@ -9081,6 +9180,7 @@ Exolve.prototype.displayGrid = function() {
       gridCell.textNode = text;
       gridCell.cellText = cellText;
       gridCell.cellRect = cellRect;
+      this.setCellTextFill(gridCell);
 
       cellText.addEventListener('click', activator);
       cellRect.addEventListener('click', activator);
@@ -9133,9 +9233,8 @@ Exolve.prototype.displayGrid = function() {
             this.colorScheme['dgmless-divider']);
         cellGroup.appendChild(blockRect);
         blockRect.addEventListener('click', activator);
-        emptyGroup = false;
         gridCell.dgmlessBlock = blockRect;
-        blockRect.style.display = 'none';
+        blockRect.style.display = (gridCell.currLetter == '1') ? '' : 'none';
       }
     }
   }
@@ -9197,8 +9296,10 @@ Exolve.prototype.displayGrid = function() {
         miscGroup.appendChild(gridCell.barAfterRect);
         emptyGroup = false;
         if (!gridCell.hasBarAfter) {
+          const wasShown = gridCell.dgmlessBarAfter &&
+              gridCell.dgmlessBarAfter.style.display != 'none';
           gridCell.dgmlessBarAfter = gridCell.barAfterRect;
-          gridCell.barAfterRect.style.display = 'none';
+          gridCell.barAfterRect.style.display = wasShown ? '' : 'none';
         }
       }
       if (gridCell.hasBarUnder ||
@@ -9212,8 +9313,10 @@ Exolve.prototype.displayGrid = function() {
         miscGroup.appendChild(gridCell.barUnderRect);
         emptyGroup = false;
         if (!gridCell.hasBarUnder) {
+          const wasShown = gridCell.dgmlessBarUnder &&
+              gridCell.dgmlessBarUnder.style.display != 'none';
           gridCell.dgmlessBarUnder = gridCell.barUnderRect;
-          gridCell.barUnderRect.style.display = 'none';
+          gridCell.barUnderRect.style.display = wasShown ? '' : 'none';
         }
       }
       if (!emptyGroup) {
@@ -9504,6 +9607,9 @@ Exolve.prototype.clearCurr = function() {
   }
   for (let clueIndex in currClues) {
     const theClue = this.clues[clueIndex];
+    if (!theClue) {
+      continue;
+    }
     if (theClue.annoSpan) {
       theClue.annoSpan.style.display = 'none';
     }
@@ -9805,6 +9911,17 @@ Exolve.prototype.cellLightToggler = function(button, text) {
       this.cellLightTogglerDone.bind(this, button, text), 500);
 }
 
+Exolve.prototype.cancelCellLightToggler = function(button, labelKey) {
+  if (this.cellLightToggleTimer) {
+    clearTimeout(this.cellLightToggleTimer);
+    this.cellLightToggleTimer = null;
+  }
+  this.cellNotLight = false;
+  button.innerHTML = `
+    <span class="xlv-width-large-text">${this.textLabels[labelKey]}</span>
+    <span class="xlv-width-small-text">${this.textLabels[labelKey + '-sml']}</span>`;
+}
+
 Exolve.prototype.checkCell = function() {
   this.cellNotLight = true;
   this.checkCurr();
@@ -9852,7 +9969,7 @@ Exolve.prototype.checkCurr = function() {
       for (let rowcol of this.clues[clueIndices[0]].cellsOfOrphan) {
         this.activeCells.push(rowcol);
       }
-      this.resetActiveCells = true;
+      resetActiveCells = true;
     }
   }
   let allCorrectNum = 0;
@@ -9900,6 +10017,9 @@ Exolve.prototype.checkCurr = function() {
   }
   this.adjustRebusFonts();
   this.updateActiveCluesState();
+  if (resetActiveCells) {
+    this.activeCells = [];
+  }
   this.updateAndSaveState();
   this.refocus();
   this.cellNotLight = false;
@@ -10205,7 +10325,7 @@ Exolve.prototype.scratchPadMath = function() {
     return;
   }
   const letterCounter = (s) => {
-    counts = {};
+    const counts = {};
     for (const c of s) {
       const cu = c.toUpperCase();
       if (!this.isValidDisplayChar(cu)) {
@@ -10215,7 +10335,7 @@ Exolve.prototype.scratchPadMath = function() {
     }
     return counts;
   };
-  countsB = letterCounter(b);
+  const countsB = letterCounter(b);
   let aMod = '';
   let bDel = '';
   for (const c of a) {
@@ -10421,7 +10541,7 @@ Exolve.prototype.refreshClueNotes = function(ci) {
   if (!clue || !clue.notesInput || !clue.solvedAt) {
     return;
   }
-  clueNotes = this.notes.clues[ci] || '';
+  const clueNotes = this.notes.clues[ci] || '';
   clue.notesInput.innerHTML = clueNotes;
   let solvedAt = '';
   const solved = this.notes.solved[ci];
@@ -10458,25 +10578,54 @@ Exolve.prototype.copyNotesSuccess = function() {
 }
 
 Exolve.prototype.copyNotes = function() {
-  if (typeof ClipboardItem === "undefined" ||
-      !navigator.clipboard?.write) {
-    alert('Sorry, this is not supported in your browser or requires a secure (HTTPS) connection!');
-    return;
-  }
-  const type = "text/html";
-
   /** Temporarily remove the notebook background */
   const cls = 'xlv-overall-notes';
   this.notesInput.classList.remove(cls);
-  const blob = new Blob([this.notesContents.innerHTML], {type});
+  const html = this.notesContents.innerHTML;
+  const plain = this.notesContents.innerText;
   this.notesInput.classList.add(cls);
 
-  const data = [new ClipboardItem({[type]: blob})];
+  // Fallback for browsers or non-HTTPS contexts where ClipboardItem /
+  // navigator.clipboard.write is unavailable or rejected: copy rendered HTML
+  // via a temporary offscreen element and document.execCommand('copy').
+  const fallbackCopy = () => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    tmp.style.position = 'fixed';
+    tmp.style.left = '-9999px';
+    document.body.appendChild(tmp);
+    const range = document.createRange();
+    range.selectNodeContents(tmp);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (err) {
+      ok = false;
+    }
+    sel.removeAllRanges();
+    tmp.remove();
+    if (ok) {
+      this.copyNotesSuccess();
+    } else {
+      alert('Sorry, copying notes is not supported in your browser or requires a secure (HTTPS) connection!');
+    }
+  };
+
+  if (typeof ClipboardItem === "undefined" ||
+      !navigator.clipboard?.write) {
+    fallbackCopy();
+    return;
+  }
+  const type = "text/html";
+  const blob = new Blob([html], {type});
+  const textBlob = new Blob([plain], {type: 'text/plain'});
+  const data = [new ClipboardItem({[type]: blob, 'text/plain': textBlob})];
   navigator.clipboard.write(data).then(
       this.copyNotesSuccess.bind(this),
-      function () {
-        console.log('Somehow failed to copy notes to the clipboard');
-      });
+      fallbackCopy);
 }
 
 Exolve.prototype.emailNotes = function() {
@@ -10703,13 +10852,13 @@ Exolve.prototype.manageStorage = function(e) {
         <td><button class="xlv-small-button"
                title="Delete saved states for ALL puzzles older than this"
                id="${this.prefix}-delprev-${x}">
-                 &times older</button></td>
+                 &times; older</button></td>
         <td>${(new Date(s.timestamp)).toLocaleString()}</td>
       </tr>
       `;
       x += 1;
     }
-    html += '<table>'
+    html += '</table>'
     slist.innerHTML = html
     x = 0
     for (let s of saved) {
@@ -10811,7 +10960,12 @@ Exolve.prototype.restoreSettings = function() {
     return;
   }
   let savedSettings = null;
-  const savedSettingsJSON = window.localStorage.getItem(this.SETTINGS_KEY);
+  let savedSettingsJSON = null;
+  try {
+    savedSettingsJSON = window.localStorage.getItem(this.SETTINGS_KEY);
+  } catch (err) {
+    savedSettingsJSON = null;
+  }
   if (savedSettingsJSON) {
     try {
       savedSettings = JSON.parse(savedSettingsJSON);
@@ -11302,6 +11456,7 @@ Exolve.prototype.handleAfterPrint = function() {
 
   // Restore active clue/cells.
   if (this.printingChanges.usingGnav) {
+    this.usingGnav = true;
     this.currDir = this.printingChanges.currDir;
     this.activateCell(this.printingChanges.currRow,
                       this.printingChanges.currCol);
@@ -11457,7 +11612,7 @@ Exolve.prototype.getPrintSettings = function() {
     const val = parseFloat(marginStrs[i]);
     if (!isNaN(val) && val >= 0.0) margins[i] = val;
   }
-  for (i = marginStrs.length; i < 4; i++) {
+  for (let i = marginStrs.length; i < 4; i++) {
     if ((i - 2) >= 0) margins[i] = margins[i - 2];
     else if ((i - 1) >= 0) margins[i] = margins[i - 1];
   }
@@ -11787,15 +11942,18 @@ Exolve.prototype.preprint = function(settings) {
     for (const ci in this.clues) {
       const clue = this.clues[ci];
       const clueTR = clue.clueTR;
+      if (!clueTR) continue;
       const clueTexts = clueTR.getElementsByClassName('xlv-clue-text');
       if (!clueTexts || clueTexts.length < 1) continue;
       const clueText = clueTexts[0];
       const annoTexts = clueTR.getElementsByClassName('xlv-anno-text');
       if (!annoTexts || annoTexts.length < 1) continue;
       const annoText = annoTexts[0];
+      const origParent = annoText.parentElement;
+      const origNext = annoText.nextSibling;
       clueText.insertAdjacentElement('beforebegin', annoText);
       this.printingChanges.moves.push(
-        {'elem': clueText, 'target': clueText.parentElement, 'sibling': annoText});
+        {'elem': annoText, 'target': origParent, 'sibling': origNext});
       if (clue.parentClueIndex && !clue.anno) {
         /**
          * Create a fake anno consisting of the clue text, which is likely
@@ -11960,7 +12118,7 @@ Exolve.prototype.preprintToFit = function(settings) {
    * PRINT_WIDTH_PIXELS pixels to wIn inches.
    */
   const wIn =
-    settings.pageWidthIn - (settings.margins[0] + settings.margins[2]);
+    settings.pageWidthIn - (settings.margins[1] + settings.margins[3]);
   const dpi = this.PRINT_WIDTH_PIXELS / wIn;
   /**
    * hPx used to needed to be adjusted down (-70 was the delta) because printed
@@ -11970,7 +12128,7 @@ Exolve.prototype.preprintToFit = function(settings) {
    * longer needed.
    */
   const hPx = Math.floor(dpi * (
-        settings.pageHeightIn - (settings.margins[1] + settings.margins[3]))) -
+        settings.pageHeightIn - (settings.margins[0] + settings.margins[2]))) -
         (settings.qr ? this.qrTable.getBoundingClientRect().height : 0);
 
   const minFont10 = 80;
@@ -12191,7 +12349,7 @@ Exolve.prototype.printTwoColumns = function(settings) {
 
   const gridPanelH = this.gridPanel.getBoundingClientRect().height;
   let best1end = 0;
-  let bestGap = 1000;
+  let bestGap = Infinity;
   for (let i = 0; i < clues.length; i++) {
     const h1 = clues[i].h;
     const h2 = h - clues[i].h;
@@ -12389,7 +12547,7 @@ Exolve.prototype.printThreeColumns = function(settings) {
   const gridPanelH = this.gridPanel.getBoundingClientRect().height;
   let best1end = 0;
   let best2end = 0;
-  let bestGap = 1000;
+  let bestGap = Infinity;
   for (let i = -1; i < clues.length; i++) {
     const h1 = (i < 0) ? 0 : clues[i].h;
     for (let j = i + 1; j < clues.length; j++) {

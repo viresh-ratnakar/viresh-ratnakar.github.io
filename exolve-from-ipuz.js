@@ -100,10 +100,12 @@ exolveFromIpuz = function(ipuz, fname='') {
   }
   if (ipuz['intro'] || ipuz['notes']) {
     let text = ipuz['intro'] || '';
-    if (ipuz['notes'] && text && (text != ipuz['notes'])) {
-      text += '<br>\n';
+    if (ipuz['notes'] && ipuz['notes'] != text) {
+      if (text) {
+        text += '<br>\n';
+      }
+      text += ipuz['notes'];
     }
-    text += ipuz['notes'] || '';
     exolve += `
       exolve-preamble:
         ${text}`;
@@ -139,8 +141,10 @@ exolveFromIpuz = function(ipuz, fname='') {
       let ipuzCell = ipuzRow[j]
       if (typeof ipuzCell !== 'object' || !ipuzCell) {
         ipuzCell = {cell: ipuzCell}
+      } else {
+        ipuzCell = {...ipuzCell}
       }
-      if (!ipuzCell.cell && (ipuzCell.style || ipuzCell.value)) {
+      if (ipuzCell.cell === undefined && (ipuzCell.style || ipuzCell.value)) {
         ipuzCell.cell = empty
       }
       if (ipuzCell.cell === null || ipuzCell.cell == block) {

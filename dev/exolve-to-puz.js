@@ -57,12 +57,20 @@ function exolveToPuzEnc8859(s, buffer, offset) {
     }
   }
   const chars8859 = exolveToPuzChars8859;
+  const fallbacks = {
+    '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"',
+    '\u2013': '-', '\u2014': '-', '\u2026': '...', '\u24B8': '(c)',
+    '\u00A0': ' ',
+  };
   for (let i = 0; i < s.length; i++) {
     let code = s.charCodeAt(i);
     if (code >= 128) {
       const char = s.charAt(i);
       if (chars8859.hasOwnProperty(char)) {
         code = chars8859[char];
+      } else if (fallbacks.hasOwnProperty(char)) {
+        offset = exolveToPuzEnc8859(fallbacks[char], buffer, offset);
+        continue;
       } else {
         throw 'Character not supported in ISO-8859-1: ' + char;
       }
@@ -77,8 +85,11 @@ function exolveToPuz(xlvp) {
     if (xlvp.layers3d > 1) {
       throw 'This puzzle has lights other than across/down';
     }
-    if (xlvp.hasDgmlessCells > 1) {
+    if (xlvp.hasDgmlessCells) {
       throw 'This puzzle has diagramless cells';
+    }
+    if (xlvp.hasRebusCells) {
+      throw 'This puzzle has rebus cells';
     }
     if (xlvp.allowChars) {
       throw 'This puzzle uses special characters';
@@ -254,6 +265,9 @@ function exolveToPuz(xlvp) {
     }
     for (let i = 0; i < orderedClueIndices.length; i++) {
       c_part = exolveToPuzCksum(buffer, clueOffsets[i], clueLens[i], c_part);
+    }
+    if (notesLen > 0) {
+      c_part = exolveToPuzCksum(buffer, notesOffset, notesLen + 1, c_part);
     }
 
     buffer[0x10] = 0x49 ^ (c_cib & 0xFF);
