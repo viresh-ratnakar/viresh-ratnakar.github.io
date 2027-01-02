@@ -410,7 +410,7 @@ function exetLexiconInit() {
         i++;
       }
     }
-    return 1 + (2 * matches / (p1.length + p2.length));
+    return 1 + (2 * matches / (parts1.length + parts2.length));
   }
 
   exetLexicon.isProperNoun = function(s) {
@@ -481,11 +481,13 @@ function exetLexiconInit() {
         if (this.keyMatchesPhrase(key, phrase)) {
           choices.push(idx);
           seen[idx] = true;
+          if (limit > 0 && choices.length >= limit) break;
         }
         if (tryRev && this.keyMatchesPhrase(rkey, phrase)) {
           const ridx = 0 - idx;
           choices.push(ridx);
           seen[ridx] = true;
+          if (limit > 0 && choices.length >= limit) break;
         }
       }
     }
@@ -964,10 +966,10 @@ function exetLexiconInit() {
 
   exetLexicon.dedupe = function(a) {
     const ret = [];
-    const haves = {};
+    const haves = new Set();
     for (let e of a) {
-      if (haves[e]) continue;
-      haves[e] = true;
+      if (haves.has(e)) continue;
+      haves.add(e);
       ret.push(e);
     }
     return ret;
@@ -1009,6 +1011,7 @@ function exetLexiconInit() {
 
     let num = 0;
     // Vary the more common letters in the inner loops.
+    outer:
     for (let i7 = slkMins[7]; i7 <= slkMaxes[7]; i7++) {
       supkey[7] = i7;
       for (let i6 = slkMins[6]; i6 <= slkMaxes[6]; i6++) {
@@ -1044,8 +1047,8 @@ function exetLexiconInit() {
                       if (diffAnags.length == 0) continue;
                       anagrams.push([wordIndex, diffStr, diffAnags]);
                       num += diffAnags.length;
-                      if (num > limit) {
-                        break;
+                      if (num >= bound) {
+                        break outer;
                       }
     } } } } } } } } }
     return anagrams;
@@ -1330,6 +1333,20 @@ function exetLexiconInit() {
         }
       }
       phindex.sort((a, b) => a - b);
+    }
+    /** Redirect entries in slkIndex */
+    if (exetLexicon.slkIndex) {
+      const slkKeys = Object.keys(exetLexicon.slkIndex);
+      for (const key of slkKeys) {
+        const arr = exetLexicon.slkIndex[key];
+        for (let i = 0; i < arr.length; i++) {
+          const redirected = redirects.get(arr[i]);
+          if (redirected) {
+            arr[i] = redirected;
+          }
+        }
+        arr.sort((a, b) => a - b);
+      }
     }
   }
   /**

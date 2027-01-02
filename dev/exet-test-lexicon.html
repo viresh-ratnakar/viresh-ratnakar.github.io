@@ -224,6 +224,46 @@ ExetTest.add('exetLexiconInit() rejects inconsistent lexicons with a message', a
   }
 });
 
+ExetTest.add('dedupe() preserves Object.prototype words like constructor', async t => {
+  t.eq(exetLexicon.dedupe(['constructor', 'apple', 'apple', 'toString']),
+       ['constructor', 'apple', 'toString'],
+       'prototype property names are not dropped by dedupe()');
+});
+
+ExetTest.add('getSupersetAnagrams() respects default bound and limit across buckets', async t => {
+  const letters = exetLexicon.lexkey('STAR');
+  const withDefault = exetLexicon.getSupersetAnagrams(letters, 0, 5, 2);
+  t.ok(withDefault.length > 1,
+       'limit=0 uses default bound (100), not 0 (got ' + withDefault.length + ')');
+  const capped = exetLexicon.getSupersetAnagrams(letters, 5, 5, 2);
+  const totalAnags = capped.reduce((s, e) => s + e[2].length, 0);
+  t.ok(totalAnags > 0 && totalAnags <= 10,
+       'limit=5 stops across all slkIndex buckets (got ' + totalAnags + ')');
+});
+
+ExetTest.add('getLexChoices() respects limit for preflexByLen', async t => {
+  const preflexByLen = {5: []};
+  for (let i = 1; i < exetLexicon.lexicon.length && preflexByLen[5].length < 10; i++) {
+    if (exetLexicon.lexicon[i].length == 5) preflexByLen[5].push(i);
+  }
+  const choices = exetLexicon.getLexChoices('?????', 3, null, false, 0, false, preflexByLen);
+  t.eq(choices.length, 3, 'limit=3 caps results even when 10 preferred words match');
+});
+
+ExetTest.add('preferRegion() keeps slkIndex in sync for subset/superset anagrams', async t => {
+  try {
+    exetLexicon.preferRegion('Britain');
+    // 'analyse' (UK) vs 'analyze' (US) differ in S (a salient letter in SLK_LETTERS)
+    const idx = exetLexicon.index['ANALYSE'];
+    if (idx > 0) {
+      const sub = exetLexicon.getSubsetAnagrams('ANALYSES', 1);
+      t.ok(sub.some(e => e[0] == idx), 'ANALYSE found via getSubsetAnagrams after preferRegion(Britain)');
+    }
+  } finally {
+    exetLexicon.preferRegion('');
+  }
+});
+
 ExetTest.start('Lexicon self-checks');
 </script>
 </body>

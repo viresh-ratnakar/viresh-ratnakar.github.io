@@ -276,6 +276,45 @@ exolve-end`;
   t.eq(d1.clueSpan.textContent.indexOf('+'), -1, '+ not rendered for sequential overlap');
 });
 
+ExetTest.add('Audit regressions: postscript, currClueWordsList, makeIndsTab, formatShortcut Ctrl+S', async t => {
+  const specs = `
+exolve-begin
+  exolve-id: xet-test-audit-misc
+  exolve-title: Audit Misc
+  exolve-width: 5
+  exolve-height: 5
+  exolve-grid:
+    A P P L E
+    . . . . .
+    . . . . .
+    . . . . .
+    . . . . .
+  exolve-across:
+    1 (5)
+  exolve-postscript:
+    Some postscript text
+exolve-end`;
+  await ExetTest.loadSpecs(specs);
+  t.ok(!!exet.postscript, 'exet.postscript is assigned when puzzle has exolve-postscript');
+  exet.puz.activateCell(0, 0);
+  t.eq(exet.currClueWordsList(), '[]', 'currClueWordsList() returns [] for empty clue, not [""]');
+  const indsSelect = document.getElementById('xet-inds-select');
+  if (indsSelect) {
+    t.ok(!indsSelect.innerHTML.trim().startsWith('</optgroup>'),
+         'makeIndsTab() does not emit a stray leading </optgroup>');
+  }
+  // Ctrl+S inside #xet-clue with no selection should not be swallowed by formatShortcut
+  const clueElt = document.getElementById('xet-clue');
+  if (clueElt) {
+    window.getSelection().removeAllRanges();
+    const evt = new KeyboardEvent('keydown', {
+      key: 's', ctrlKey: true, bubbles: false, cancelable: true
+    });
+    clueElt.dispatchEvent(evt);
+    t.ok(!evt.defaultPrevented, 'Ctrl+S with no selection in clue editor is not swallowed by formatShortcut');
+  }
+});
+
 ExetTest.start('Exet Test: loading files, awkward text, formatting', `
   <b>Manual checks:</b>
   <ol style="margin:2px 0">

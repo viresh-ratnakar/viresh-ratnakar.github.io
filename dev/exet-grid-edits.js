@@ -235,7 +235,9 @@ Exet.prototype.automagicGridInner = function(
             exetRevManager.REV_GRID_CHANGE :
             (useBlocks ? exetRevManager.REV_CREATED_AUTOBLOCK :
                          exetRevManager.REV_CREATED_AUTOBAR);
-  this.updatePuzzle(rev);
+  if (candidates.length > 0 || !fromEditMenu) {
+    this.updatePuzzle(rev);
+  }
   if (row >= 0 && col >= 0) {
     this.flashBarOrBlock(row, col, divider);
   }
@@ -383,8 +385,10 @@ Exet.prototype.setBarOrBlock = function(grid, row, col, bb, what) {
   if (!this.asymOK) {
     const symCell = this.getSymCell(grid, row, col, bb);
     console.assert(symCell, row, col);
-    mutator(symCell);
-    num++;
+    if (symCell !== cell) {
+      mutator(symCell);
+      num++;
+    }
   }
   return num;
 }
@@ -538,7 +542,7 @@ Exet.prototype.enterGridBuildingMode = function() {
     this.exitGridBuildingMode();
     return;
   }
-  const fill = this.fillState;
+  const fill = new ExetFillState(this.fillState);
   const analysis = new ExetAnalysis(fill.grid, fill.gridWidth, fill.gridHeight, 1);
   if (!analysis.isConnected()) {
     alert('Cannot suggest blocks/bars when the grid cells are not ' +
@@ -895,6 +899,7 @@ Exet.prototype.addColourNina = function(isNina, index=-1) {
   }
   kind.redisplay();
   document.getElementById("xet-colour-" + index).checked = true;
+  exetRevManager.throttledSaveRev(exetRevManager.REV_METADATA_CHANGE);
 }
 
 Exet.prototype.findOrAddColour = function(nOrCList, colour) {

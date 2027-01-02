@@ -211,6 +211,33 @@ ExetTest.add('ExetAnalysis: numShortLights() and shortLightsOK() check length <=
   t.ok(!a.shortLightsOK(), '4 > ceil(10/6) = 2');
 });
 
+ExetTest.add('setBarOrBlock() returns 1 (not 2) for self-symmetric center cell', async t => {
+  await fresh();
+  const grid = exet.fillState.grid;
+  const count = exet.setBarOrBlock(grid, 2, 2, '.', 'set');
+  t.eq(count, 1, 'center cell (2,2) of 5x5 counts as 1 block, not 2');
+  exet.setBarOrBlock(grid, 2, 2, '.', 'unset');
+});
+
+ExetTest.add('enterGridBuildingMode() does not erase existing blocks on an asymmetric grid', async t => {
+  await fresh(['.????', '?????', '?????', '?????', '?????']);
+  exet.asymOK = false;
+  exet.enterGridBuildingMode();
+  exet.exitGridBuildingMode();
+  t.ok(!exet.fillState.grid[0][0].isLight, 'existing asymmetric block at (0,0) is preserved');
+});
+
+ExetTest.add('ExetAnalysis: getChequeredParity() checks all rows/cols and plotStats() handles 0 max', async t => {
+  await fresh();
+  const a = new ExetAnalysis(exet.puz.grid, 5, 5, 1);
+  const pRow = [false, false], pCol = [false, false];
+  a.getChequeredParity(pRow, pCol);
+  t.eq(pRow, [true, true], 'open 5x5 has lights in both even and odd rows');
+  t.eq(pCol, [true, true], 'open 5x5 has lights in both even and odd cols');
+  const html = exet.plotStats({'0': {val: 2, details: ['1a', '2a']}}, 'Pop', true, true, 0);
+  t.ok(html.indexOf('5e-324') < 0, 'plotStats() does not leak Number.MIN_VALUE (5e-324) when max key is 0');
+});
+
 ExetTest.start('Exet Test: grid edits', `
   <b>Manual checks:</b>
   <ol style="margin:2px 0">

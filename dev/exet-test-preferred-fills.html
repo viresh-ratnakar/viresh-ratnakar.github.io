@@ -141,6 +141,27 @@ ExetTest.add('setPreflex() records the lexicon index of every alternative', asyn
   t.eq(exet.preflexPidOf, {}, 'cleared with the list');
 });
 
+ExetTest.add('setUnpreflex() refreshes unpreflexSet even when word list text is unchanged (lexicon switch)', async t => {
+  await setUp(EMPTY, []);
+  exet.setUnpreflex(['EAGLE']);
+  const trueIdx = exetLexicon.getLexChoices('EAGLE', 1)[0];
+  t.ok(!!exet.unpreflexSet[trueIdx], 'EAGLE index is in unpreflexSet');
+  // Simulate stale indices from a previous lexicon
+  exet.unpreflexSet = {999999: true};
+  exet.setUnpreflex(exet.unpreflex);
+  t.ok(!!exet.unpreflexSet[trueIdx] && !exet.unpreflexSet[999999],
+       'setUnpreflex(exet.unpreflex) recomputes unpreflexSet for current lexicon');
+  exet.setUnpreflex([]);
+});
+
+ExetTest.add('renderPreflex() escapes HTML characters like < and &', async t => {
+  await setUp(EMPTY, ['R&B', 'A<B']);
+  exet.renderPreflex();
+  t.ok(exet.preflexInput.innerText.indexOf('A<B') >= 0, 'entry with < is rendered as text, not parsed as HTML tag');
+  t.ok(exet.preflexInput.innerHTML.indexOf('&amp;') >= 0, 'entry with & is HTML-escaped');
+  exet.setPreflex([]);
+});
+
 ExetTest.start('Exet Test: preferred fills', `
   <b>Manual checks:</b>
   <ol style="margin:2px 0">

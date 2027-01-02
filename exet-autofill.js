@@ -222,7 +222,7 @@ function ExetFillState(obj) {
  * Used by killInvalidatedClues()
  */
 ExetFillState.prototype.getGridExolve = function(id) {
-  const ENTRY_WIDTH = 3;
+  const ENTRY_WIDTH = 3 + (exet.puz.langMaxCharCodes || 1);
   let grid = '';
   for (let i = 0; i < this.gridHeight; i++) {
     let gridRow = '    ';
@@ -245,6 +245,11 @@ ExetFillState.prototype.getGridExolve = function(id) {
   exolve-id: ${id}
   exolve-width: ${this.gridWidth}
   exolve-height: ${this.gridHeight}`;
+  if (exet.puz.language || exet.puz.languageScript ||
+      exet.puz.langMaxCharCodes > 1) {
+    xlv += `
+  exolve-language: ${exet.puz.language || 'en'} ${exet.puz.languageScript || 'Latin'} ${exet.puz.langMaxCharCodes || 1}`;
+  }
   if (exet.puz.layers3d > 1) {
     xlv += `
   exolve-3d: ${exet.puz.layers3d}`;
@@ -528,6 +533,8 @@ ExetFillState.prototype.setScore = function(autofill) {
         this.viable = false;
         this.scoreV = - Number.MAX_VALUE;
         this.score = - Number.MAX_VALUE;
+        this.numLettersUsed = Object.keys(this.lettersUsed).length;
+        this.numConstrLetters = Object.keys(this.constrLetters).length;
         return;
       } else {
         this.scoreV += Math.log(fillCell.viability);
@@ -752,6 +759,9 @@ ExetFillState.prototype.hasPatternOfDeath = function() {
       if (dc.parentClueIndex) {
         dci = dc.parentClueIndex;
         dc = this.clues[dci];
+      }
+      if (aci == dci) {
+        continue;
       }
       if (ac.solution != dc.solution) {
         continue;
@@ -1725,9 +1735,10 @@ class ExetAutofill {
         const numChoices = theClue.lChoices.length;
         for (let i = 0; i < numChoices; i++) {
           const p = theClue.lChoices[i];
-          if (toTry[p] && !usedP[p]) {
+          const absp = Math.abs(p);
+          if (toTry[absp] && !usedP[absp]) {
             this.placeChoiceInState(child, ci, p);
-            usedP[p] = true;
+            usedP[absp] = true;
             break;
           }
         }

@@ -336,6 +336,19 @@ ExetTest.add('chooseRev(): damaged stored JSON does not throw', async t => {
   t.eq(REVMGR().storedRevs, null, 'storedRevs is null');
 });
 
+ExetTest.add('saveAllRevisions() flushes pending throttled save before backing up', async t => {
+  resetStorage();
+  const id = 'xet-test-bk-flush';
+  await ExetTest.loadSpecs(ExetTest.openGridSpecs(id, 5, 5));
+  exet.puz.clues['A1'].clue = 'Unsaved pending edit (5)';
+  REVMGR().throttledSaveRev(REVMGR().REV_CLUE_CHANGE);
+  t.ok(REVMGR().throttleRevTimer !== null, 'save is pending before backup');
+  const backup = withDownloadCaptured(() => REVMGR().saveAllRevisions());
+  t.eq(REVMGR().throttleRevTimer, null, 'saveAllRevisions() flushed pending timer');
+  t.ok(backup.json && backup.json.indexOf('Unsaved pending edit') >= 0,
+       'downloaded backup includes the pending edit');
+});
+
 ExetTest.start('Exet Test: revisions, backup, merge, auto-free', `
   Uses an in-memory localStorage, so your real crosswords are safe.
   Two checks here ("Backup includes every crossword..." and "Auto-free...") exercise a hazard:

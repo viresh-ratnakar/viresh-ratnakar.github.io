@@ -24,13 +24,13 @@ SOFTWARE.
 The latest code and documentation for Exet can be found at:
 https://github.com/viresh-ratnakar/exet
 
-Current version: v1.11.5, December 24, 2026
+Current version: v1.12, January 1, 2027
 */
 
 function ExetModals() {
   this.modal = null;
   document.addEventListener('click', this.handleClick.bind(this));
-  document.addEventListener('keydown', this.handleClick.bind(this));
+  document.addEventListener('keydown', this.handleKeyDown.bind(this));
 
   /**
    * UI freezer disables the entire UI (used for disruptive changes such as
@@ -94,10 +94,16 @@ ExetModals.prototype.handleEscape = function() {
   }
 }
 
-ExetModals.prototype.handleClick = function(e) {
+ExetModals.prototype.handleKeyDown = function(e) {
   if (e.key == "Escape") {
+    if (e.target && e.target.id == 'xet-xlv-url-prefix') {
+      return;
+    }
     this.handleEscape();
   }
+}
+
+ExetModals.prototype.handleClick = function(e) {
   if (this.modal && !this.modal.contains(e.target)) {
     this.hide();
   }
@@ -138,7 +144,7 @@ ExetModals.prototype.hide = function() {
  * UI around the new puzzle.
  */
 function Exet() {
-  this.version = 'v1.11.5, December 24, 2026';
+  this.version = 'v1.12, January 1, 2027';
   this.puz = null;
   this.prefix = '';
   this.suffix = '';
@@ -716,6 +722,7 @@ Exet.prototype.setPuzzle = function(puz) {
   for (let tab of exetConfig.extraTabs) {
     if (tab.sections.length > 0) {
       for (let section of tab.sections) {
+        section.param = '';
         if (typeof section.maker == 'string') {
           section.maker = this.getNamedMaker(section.maker);
         }
@@ -773,6 +780,7 @@ Exet.prototype.setPuzzle = function(puz) {
 
   this.preamble = document.getElementById(`${this.puz.prefix}-preamble`);
   this.explanations = document.getElementById(`${this.puz.prefix}-explanations`);
+  this.postscript = document.getElementById(`${this.puz.prefix}-postscript`);
 
   // Make clues-box divs wider
   const cbs = document.getElementsByClassName('xlv-clues-box');
@@ -1466,12 +1474,11 @@ Exet.prototype.makeExetTab = function() {
             `select it.">Choose grid-fill:</span>
         <button class="xlv-small-button" style="padding:5px 4px;color:black"
             title="Click to see grid-fill possibilities from web sources of words and phrases"
-            id="xet-show-web-fills">Web sources
-          <div class="xet-web-fills-panel"
-              title="Click anywhere outside this box to dismiss it"
-              id="xet-web-fills-panel" style="display:none">
-          </div>
-        </button>
+            id="xet-show-web-fills">Web sources</button>
+        <div class="xet-web-fills-panel"
+            title="Click anywhere outside this box to dismiss it"
+            id="xet-web-fills-panel" style="display:none">
+        </div>
       </div>
       <div class="xet-choices-box" id="xet-light-choices-box">
         <table id="xet-light-choices"
@@ -2076,12 +2083,12 @@ Exet.prototype.showExostPanel = function() {
         <tr>
           <td colspan="2">
             <label for="xet-xst-pwd">Password: </label>
-            <input type="password" class="xlv-answer" id="xet-xst-pwd" size="28" placeholder="Retrievable via email">
+            <input type="password" class="xlv-answer" id="xet-xst-pwd" size="28" placeholder="Request a new one via email">
           </td>
         </tr>
         <tr>
           <td>
-            Get your password emailed to you:
+            Get a new password emailed to you (replaces any previous one):
           </td>
           <td>
             <button class="xlv-small-button" onclick="exet.exost.requestPwd()">Request</button>
@@ -2238,7 +2245,7 @@ Exet.prototype.makeIndsTab = function() {
     let openGroup = false;
     if (ind.group) {
       if (ind.group != groupName) {
-        closeGroup = true;
+        closeGroup = Boolean(groupName);
         openGroup = true;
         groupName = ind.group;
       }
@@ -2314,7 +2321,7 @@ Exet.prototype.researchNeedsClueWords = function() {
 Exet.prototype.researchTabNav = function() {
   const researchTab = this.tabs['research'];
   const choiceIndex = this.researchSelect.value;
-  if (choiceIndex < 0 ||
+  if (choiceIndex === '' || choiceIndex < 0 ||
       choiceIndex >= researchTab.choices.length) {
     return;
   }
@@ -2419,6 +2426,7 @@ Exet.prototype.makeWebFillsPanel = function() {
   let index = 0;
 
   for (const wf of webFills) {
+    wf.param = '';
     wf.frame = document.getElementById(`xet-web-fill-${wf.id}-frame`)
     wf.content = document.getElementById(`xet-web-fill-${wf.id}-content`)
     wf.urldisp = document.getElementById(`xet-web-fill-${wf.id}-url`)
@@ -2552,13 +2560,16 @@ Exet.prototype.useLongFodder = function(name, section) {
     return;
   }
   const paramElt = section.paramInput;
-  paramElt.value += '!';
+  if (!paramElt.value.trim().endsWith('!')) {
+    paramElt.value += '!';
+  }
+  const fodder = this.makeCharadeParam(paramElt.value);
   if (name == 'xet-charades') {
-    this.updateCharades(section.param);
+    this.updateCharades(fodder);
   } else if (section.id == 'xet-containments') {
-    this.updateContainments(section.param);
+    this.updateContainments(fodder);
   } else if (section.id == 'xet-anagdel') {
-    this.updateAnagdel(section.param);
+    this.updateAnagdel(fodder);
   } else if (name == 'xet-companag') {
     this.updateCA();
   }
@@ -2859,6 +2870,7 @@ Exet.prototype.editsMatch = function(fodder, phrase, dp,
 }
 
 Exet.prototype.updateEdits = function(fodder) {
+  fodder = this.makeCharadeParam(fodder);
   const n = fodder.length;
   const maxl = Math.min(n + 5, n * 2);
   const dp = new Array(n + 1);
@@ -3361,7 +3373,13 @@ Exet.prototype.toClipboard = function(solved=true, inpid) {
   let suffix = '' +
       '  `, "' + id + '");\n' +
       '<\/script>\n'
-  const text = prefix + this.getExolve('', false, solved) + suffix;
+  const rawSpecs = this.getExolve('', false, solved);
+  const escapedSpecs = rawSpecs
+      .replace(/\\/g, '\\\\')
+      .replace(/`/g, '\\`')
+      .replace(/\$\{/g, '\\${')
+      .replace(/<\/script/gi, '<\\/script');
+  const text = prefix + escapedSpecs + suffix;
   inp.value = text;
 
   const done = (ok) => {
@@ -3430,7 +3448,7 @@ Exet.prototype.currClueWordsList = function() {
   }
   clue = clue.toLowerCase().replace(/[^a-z'-]/g, ' ').replace(
       /\s+/g, ' ').trim();
-  const words = clue.split(' ');
+  const words = clue ? clue.split(' ') : [];
   const wordsSet = {};
   for (let w of words) {
     if (['a', 'an', 'the'].includes(w)) continue;
@@ -3681,7 +3699,7 @@ Exet.prototype.handleTabClick = function(id) {
     let newLight = true;
     if (section.param == wordParam) {
       newLight = false;
-      if (section.paramInput && section.paramInput.value != wordParam) {
+      if (section.paramInput && section.paramInput.value != section.lastRendered) {
         wordParam = section.paramInput.value;
       } else {
         continue;
@@ -3692,6 +3710,7 @@ Exet.prototype.handleTabClick = function(id) {
         section.paramInput.value = wordParam;
       }
     }
+    section.lastRendered = wordParam;
 
     if (section.id == 'xet-charades') {
       this.updateCharades(wordParam);
@@ -4482,7 +4501,9 @@ Exet.prototype.showLightRegexps = function(evt) {
     if (!this.regexpIsMacro(macro)) {
       continue;
     }
-    html += `${macro} = ${this.lightRegexps[macro]}` + '\n';
+    const escMacro = `${macro} = ${this.lightRegexps[macro]}`
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    html += escMacro + '\n';
   }
   html += ` 
       </textarea>
@@ -4634,7 +4655,8 @@ Exet.prototype.handleRegexpChange = function() {
       inputElt.value = this.lightRegexps[ci] ?? '';
     }
   }
-  reErr.innerHTML = errs.join('<br>');
+  reErr.innerHTML = errs.map(
+      err => String(err).replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>');
   this.resetViability();
   exetRevManager.throttledSaveRev(exetRevManager.REV_FILL_OPTIONS_CHANGE);
 }
@@ -4833,12 +4855,12 @@ Exet.prototype.makeClueEditable = function() {
         Link/Unlink
         </div>
         <div class="xet-clue-menu-item" id="xet-clue-menu-clear"
-          onclick="exet.puz.clearCurr()"
+          onclick="event.stopPropagation(); exetModals.hide(); exet.puz.clearCurr()"
           title="Click to clear the current light (will not ask for confirmation).">
         Clear (Ctrl-q)
         </div>
         <div class="xet-clue-menu-item" id="xet-clue-menu-reverse"
-          onclick="exet.reverseLight()"
+          onclick="event.stopPropagation(); exetModals.hide(); exet.reverseLight()"
           title="Click to reverse the current light (will ask for confirmation). Will also break any linked groups this light is a part of.">
         Reverse
         </div>
@@ -4933,16 +4955,17 @@ Exet.prototype.makeClueEditable = function() {
   this.makeFormatPanel();
   const formatShortcut = (e) => {
     if (!e.ctrlKey && !e.metaKey) return true;
-    const tag = (e.key == 'd') ? 'def' : e.key.toLowerCase();
+    const k = e.key.toLowerCase();
+    const tag = (k == 'd') ? 'def' : k;
     if (tag != 'b' && tag != 'i' && tag != 'u' && tag != 's' && tag != 'def') {
+      return true;
+    }
+    const opt = document.getElementById('xet-format-' + tag);
+    if (!opt || opt.style.display == 'none') {
       return true;
     }
     e.stopPropagation();
     e.preventDefault();
-    const opt = document.getElementById('xet-format-' + tag);
-    if (!opt || opt.style.display == 'none') {
-      return false;
-    }
     const b = opt.firstElementChild;
     if (typeof b.onclick == "function") {
       b.onclick.apply(b);
@@ -5676,12 +5699,12 @@ Exet.prototype.updatePuzzle = function(revType=0) {
     exetModals.showModal(this.otherSecPanel);
     this.otherSecText.focus();
   } else if (this.puz.currCellIsValid()) {
-    this.restoreCursor();
     if (this.puz.grid[row][col].isLight) {
       this.puz.activateCell(row, col);
     } else {
       this.navDarkness(row, col);
     }
+    this.restoreCursor();
   }
   if (revType > 0) {
     exetRevManager.throttledSaveRev(revType);
@@ -6000,6 +6023,7 @@ Exet.prototype.refineLightChoices = function(fillState, limit=0) {
     for (const cell of cells) {
       cellChoiceSets.push({});
     }
+    const newRejects = [];
     for (const lchoice of choices) {
       if (fillState.dontReuse.has(Math.abs(lchoice))) {
         changes++;
@@ -6023,9 +6047,12 @@ Exet.prototype.refineLightChoices = function(fillState, limit=0) {
           cellChoiceSets[i][key[i]] = true;
         }
       } else {
-        this.noteNonViableChoice(theClue, lchoice);
+        newRejects.push(lchoice);
         changes++;
       }
+    }
+    if (newRejects.length > 0) {
+      this.noteNonViableChoices(theClue, newRejects);
     }
     let isForced = true;
     for (let i = 0; i < cells.length; i++) {
@@ -6282,7 +6309,7 @@ Exet.prototype.someClueTurnsNonViable = function(tempFillState) {
 Exet.prototype.noteNonViableChoice = function(clue, lchoice) {
   if (!clue.lRejects) clue.lRejects = [];
   if (clue.lRejects.length >= 1000) return;
-  clue.lRejects.push(lchoice);
+  clue.lRejects = clue.lRejects.concat([lchoice]);
 }
 Exet.prototype.noteNonViableChoices = function(clue, lchoices) {
   if (!clue.lRejects) clue.lRejects = [];
@@ -6347,6 +6374,7 @@ Exet.prototype.findDeadendsByClue = function() {
 Exet.prototype.startDeadendSweep = function(ci='') {
   if (this.viabilityUpdateTimer) {
     clearTimeout(this.viabilityUpdateTimer);
+    this.viabilityUpdateTimer = null;
   }
   this.viabilityUpdateTimer = null;
   if (!this.puz || this.puz.numCellsFilled >= this.puz.numCellsToFill) {
@@ -6417,6 +6445,10 @@ Exet.prototype.findConstrainedCluesSorted = function() {
     if (a.numChoices !== b.numChoices) {
       return a.numChoices - b.numChoices;
     }
+    const da = a.ci.charAt(0), db = b.ci.charAt(0);
+    if (da !== db) return da.localeCompare(db);
+    const na = parseInt(a.ci.slice(1), 10), nb = parseInt(b.ci.slice(1), 10);
+    if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
     return a.ci.localeCompare(b.ci);
   });
   return clues;
@@ -6468,6 +6500,7 @@ Exet.prototype.updateSweepInd = function() {
 Exet.prototype.findAllDeadendFills = function(ci) {
   if (this.viabilityUpdateTimer) {
     clearTimeout(this.viabilityUpdateTimer);
+    this.viabilityUpdateTimer = null;
   }
   this.viabilityUpdateTimer = null;
   if (this.deadendsGridSweep) {
@@ -6723,10 +6756,11 @@ Exet.prototype.renderPreflex = function() {
   for (let ptext of this.preflex) {
     const isUsed = ptext.split('|').some(
         part => used.has(this.preflexPidOf[part.trim()]));
+    const escText = ptext.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (isUsed) {
-      preflexHtml += '<b>' + ptext + '</b>\n';
+      preflexHtml += '<b>' + escText + '</b>\n';
     } else {
-      preflexHtml += ptext + '\n';
+      preflexHtml += escText + '\n';
     }
     preflexTextLen += ptext.length + 1;
   }
@@ -6811,6 +6845,9 @@ Exet.prototype.throttledUpdatePreflex = function() {
  * updatePreflexStep()
  */
 Exet.prototype.startUpdatePreflex = function() {
+  if (this.updatePreflexState && this.updatePreflexState.timer) {
+    clearTimeout(this.updatePreflexState.timer);
+  }
   this.updatePreflexState = {
     preflexes: this.preflexInput.innerText.trim().split('\n'),
     preflex: [],
@@ -6920,11 +6957,11 @@ Exet.prototype.setUnpreflex = function(unpreflex) {
     }
     unpreflexSet[inLexicon[0]] = true;
   }
+  this.unpreflexSet = unpreflexSet;
   if (JSON.stringify(this.unpreflex) == JSON.stringify(cleanedUnpreflex)) {
     return;
   }
   this.unpreflex = cleanedUnpreflex;
-  this.unpreflexSet = unpreflexSet;
   this.unpreflexHash = exetRevManager.hashPrefUnpref(this.unpreflex);
 }
 
@@ -7167,6 +7204,7 @@ Exet.prototype.changeLexicon = function() {
   }
   if (this.viabilityUpdateTimer) {
     clearTimeout(this.viabilityUpdateTimer);
+    this.viabilityUpdateTimer = null;
   }
   this.autofill.reset('Aborted');
   exetModals.freezeUI(
@@ -7442,21 +7480,29 @@ function exetLoadFile() {
         const lastRev = stored.revs[stored.revs.length - 1];
         exetRevManager.retrievePrefUnpref(lastRev);
         exet.restoreFillSettings(lastRev);
+        exet.noProperNounsInput.checked = exet.noProperNouns;
+        exet.tryReversalsInput.checked = exet.tryReversals;
+        exet.populateSpellingsRegionMenu();
         exet.resetViability();
         exet.renderPreflex();
+        exet.renderUnpreflex();
       }
     } else {
       if (exet.puz.layers3d > 1) {
         exet.tryReversals = true;
+        exet.tryReversalsInput.checked = true;
+        exet.resetViability();
       }
     }
     exetRevManager.throttledSaveRev(
         exetRevManager.REV_LOADED_FROM_FILE, exet.exolveFile);
   } 
-  const f = document.getElementById('xet-file').files[0];
+  const fileElt = document.getElementById('xet-file');
+  const f = fileElt.files[0];
   if (!f) return;
   exet.exolveFile = f.name;
   fr.readAsArrayBuffer(f);
+  fileElt.value = '';
 }
 
 /**
@@ -7568,8 +7614,8 @@ function exetLoadedLexicon() {
   exetModals.unfreezeUI();
   if (exet) {
     exet.setMinPop(exet.minpop);  /** Map to the new lexicon */
-    exet.setPreflex(exet.preflex);
     exet.setUnpreflex(exet.unpreflex);
+    exet.setPreflex(exet.preflex);
     exet.region = exetLexicon.preferRegion(exet.region);
     exet.populateSpellingsRegionMenu();
     exet.resetViability();

@@ -337,6 +337,30 @@ ExetTest.add('Place preferred fills symmetrically: rejects asymmetric pinned gri
   }
 });
 
+ExetTest.add('noteNonViableChoice() is copy-on-write and does not mutate cloned parent lRejects', async t => {
+  openSquare();
+  await ExetTest.until(() => !ExetTest.busy(), 10000, 'idle');
+  const parent = new ExetFillState(exet.fillState);
+  parent.clues['A1'].lRejects = [1];
+  const child = new ExetFillState(parent);
+  exet.noteNonViableChoice(child.clues['A1'], 2);
+  t.eq(parent.clues['A1'].lRejects, [1], 'parent lRejects is untouched when child notes a reject');
+  t.eq(child.clues['A1'].lRejects, [1, 2], 'child lRejects has the new reject');
+});
+
+ExetTest.add('setScore() initializes numLettersUsed/numConstrLetters even on dead-end states', async t => {
+  await loadPinned(['ZZZZZ', '?????', '?????', '?????', '?????']);
+  await ExetTest.until(() => exet.autofill, 3000, 'autofill object');
+  const state = new ExetFillState(exet.fillState);
+  state.grid[1][0].viability = 0;
+  state.setScore(exet.autofill);
+  t.ok(!state.viable, 'state is marked non-viable');
+  t.ok(typeof state.numLettersUsed === 'number' && !isNaN(state.numLettersUsed),
+       'numLettersUsed is numeric, not undefined (got ' + state.numLettersUsed + ')');
+  t.ok(typeof state.numConstrLetters === 'number' && !isNaN(state.numConstrLetters),
+       'numConstrLetters is numeric, not undefined (got ' + state.numConstrLetters + ')');
+});
+
 ExetTest.start('Exet Test: autofill and viability', `
   A 5x5 open grid is filled from a ~40-word lexicon (a double word square is hidden in it).
   <b>Manual checks:</b>

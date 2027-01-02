@@ -27,25 +27,26 @@ Exet.prototype.getLocalStorageUsed = function() {
 }
 
 Exet.prototype.getLocalStorageLeft = function() {
-  let k500 = '1234567812345678';
-  while (k500.length < 500000) {
-    k500 = k500 + k500;
-  }
   const tempKey = '42-exet-cap-42-';
-  const limit = 20;
+  const chunkSizes = [524288, 65536, 8192];
   let s = 0;
+  let keyIdx = 0;
+  const maxBytes = 10000000;
   try {
-    for (let i = 0; i < limit; i++) {
-      // Only count up to 10 MB
-      try {
-        window.localStorage.setItem(tempKey + i, k500);
-        s += k500.length;
-      } catch (err) {
-        break;
+    for (const sz of chunkSizes) {
+      const chunk = '12345678'.repeat(sz / 8);
+      while (s + chunk.length <= maxBytes) {
+        try {
+          window.localStorage.setItem(tempKey + keyIdx, chunk);
+          s += chunk.length;
+          keyIdx++;
+        } catch (err) {
+          break;
+        }
       }
     }
   } finally {
-    for (let i = 0; i < limit; i++) {
+    for (let i = 0; i < keyIdx; i++) {
       try {
         window.localStorage.removeItem(tempKey + i);
       } catch (err) {
@@ -212,6 +213,7 @@ ExetRevManager.prototype.sizeOfPrefUnpref = function(id) {
  * sortBy/sortOrder are ignored when onlyPuz is not null.
  */
 ExetRevManager.prototype.choosePuzRev = function(params) {
+  this.flushPendingSave();
   this.params = params;
   let choices = [];
   if (params.onlyPuz) {
@@ -883,6 +885,7 @@ ExetRevManager.prototype.parseStored = function(text, what) {
  * Downloads a backup file with every crossword's revisions and word lists.
  */
 ExetRevManager.prototype.saveAllRevisions = function() {
+  this.flushPendingSave();
   const storage = {};
   for (const id of this.storageKeys()) {
     if (this.skippableKey(id)) {
@@ -983,7 +986,9 @@ ExetRevManager.prototype.mergeRevisionsFile = function() {
         specialPrefixes++;
         continue;
       }
-      const savedRevs = allSavedRevs[id]['revs'];
+      const savedEntry = allSavedRevs[id];
+      const savedRevs = savedEntry && Array.isArray(savedEntry['revs']) ?
+          savedEntry['revs'] : null;
       if (!savedRevs || savedRevs.length == 0) {
         continue;
       }
@@ -1024,7 +1029,7 @@ ExetRevManager.prototype.mergeRevisionsFile = function() {
         console.log('Skipped id in merging as JSON.parse() failed, id: ' + id);
         continue;
       }
-      if (!stored) {
+      if (!stored || !Array.isArray(stored['revs'])) {
         stored = { id: id, maxRevNum: 0, revs: [] };
       }
       if (!storedPref) {
@@ -1054,9 +1059,6 @@ ExetRevManager.prototype.mergeRevisionsFile = function() {
           stored.maxRevNum = rev.revNum;
         }
       }
-      if (!exetRevManager.saveLocal(id, JSON.stringify(stored))) {
-        break;
-      }
       if (addedPref &&
           !exetRevManager.saveLocal(prefKey, JSON.stringify(storedPref))) {
         break;
@@ -1065,8 +1067,12 @@ ExetRevManager.prototype.mergeRevisionsFile = function() {
           !exetRevManager.saveLocal(unprefKey, JSON.stringify(storedUnpref))) {
         break;
       }
+      if (!exetRevManager.saveLocal(id, JSON.stringify(stored))) {
+        break;
+      }
       numRevsMerged += revsToSplice.length;
     }
+    exet.checkStorage();
     const ignored = (numNonLatest > 0) ?
         `Ignored ${numNonLatest} non-latest revisions.` : '';
     alert(`From ${numRevs} revisions considered across ` +
@@ -1074,9 +1080,11 @@ ExetRevManager.prototype.mergeRevisionsFile = function() {
           `${numRevsMerged} revisions. There were ${numDupRevs} revisions ` +
           `that already existed. ${ignored}`);
   } 
-  const f = document.getElementById('xet-merge-revs-file').files[0];
+  const fileElt = document.getElementById('xet-merge-revs-file');
+  const f = fileElt.files[0];
   if (!f) return;
   fr.readAsText(f);
+  fileElt.value = '';
 }
 
 /**

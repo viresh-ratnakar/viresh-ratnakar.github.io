@@ -248,7 +248,6 @@ class ExetAnalysis {
       const spans = this.acrossSpans(i);
       if (spans.length > 0) {
         parityHasLightRow[i % 2] = true;
-        break;
       }
     }
     parityHasLightCol[0] = false;
@@ -257,7 +256,6 @@ class ExetAnalysis {
       const spans = this.downSpans(i);
       if (spans.length > 0) {
         parityHasLightCol[i % 2] = true;
-        break;
       }
     }
   }
@@ -1131,8 +1129,8 @@ Exet.prototype.updateAnalysis = function(elt) {
               title="Same as # lights if there are no linked clues">
                 <b>Number of entries</b>: ${unparented}</td></tr>`;
     html += `<tr><td colspan="2"><b>Filled entries</b>: ${info.filled} (${(
-                    info.lights > 0 ?
-                      100*info.filled/info.lights : 0).toFixed(2)}%)</td></tr>`;
+                    unparented > 0 ?
+                      100*info.filled/unparented : 0).toFixed(2)}%)</td></tr>`;
     html += `<tr><td colspan="2"><b>Set clues (i.e., not ${this.DRAFT})</b>: ${info.set} (${(
                     unparented > 0 ? 100*info.set/unparented : 0).toFixed(2)}%)</td></tr>`;
     html += '<tr><td colspan="2" class="xet-small"><br><i>Hover on the blue bars to see details</i></td></tr>';
@@ -1163,6 +1161,8 @@ Exet.prototype.updateAnalysis = function(elt) {
   for (let d = 0; d < 2; d++) {
     const elt = document.getElementById('xet-through-cut-' + d);
     if (!elt) continue;
+    let savedColourDisp = '';
+    let savedNinaDisp = '';
     elt.addEventListener('mouseover', (e) => {
       for (const cell of throughCuts[d]) {
         const div = this.puz.makeCellDiv(cell[0], cell[1], 'purple');
@@ -1172,6 +1172,8 @@ Exet.prototype.updateAnalysis = function(elt) {
             cell[0], cell[1], '&#9988;', 16, 10, false);
         scissors.classList.add('xet-through-cut-cell');
       }
+      savedColourDisp = this.puz.colourGroup.style.display;
+      savedNinaDisp = this.puz.ninaGroup.style.display;
       this.puz.colourGroup.style.display = 'none';
       this.puz.ninaGroup.style.display = 'none';
     });
@@ -1185,8 +1187,8 @@ Exet.prototype.updateAnalysis = function(elt) {
       for (const elt of nonLiveList) {
         elt.remove();
       }
-      this.puz.colourGroup.style.display = '';
-      this.puz.ninaGroup.style.display = '';
+      this.puz.colourGroup.style.display = savedColourDisp;
+      this.puz.ninaGroup.style.display = savedNinaDisp;
     });
   }
   this.selectAnalysis();
@@ -1211,8 +1213,8 @@ Exet.prototype.plotStats = function(stats) {
   } else {
     keys.sort((a, b) => stats[b].count - stats[a].count);
   }
-  let min = Number.MAX_VALUE;
-  let max = Number.MIN_VALUE;
+  let min = Infinity;
+  let max = -Infinity;
   let count = 0;
   let distinct = 0;
   let sum = 0;

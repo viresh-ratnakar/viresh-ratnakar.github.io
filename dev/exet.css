@@ -855,7 +855,7 @@ body {
   color: blue;
   max-width: 150px;
   font-size: small;
-  outline: 1px gray;
+  outline: 1px solid gray;
 }
 .xet-anag-help summary {
   outline: none;
