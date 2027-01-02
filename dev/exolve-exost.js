@@ -97,9 +97,9 @@ class ExolveExost {
       } else {
         console.log(data);
         const sentDate = data.sent ? new Date(data.sent * 1000) : new Date();
-        this.pwdStatusElt.innerHTML =
+        this.pwdStatusElt.textContent =
           (data.throttled ?
-            'Please wait, emailed recently at ' : 'Emailed at ') +
+            'Please wait, emailed recently at ' : 'New password emailed at ') +
           (sentDate).toLocaleString();
       }
     })
@@ -129,7 +129,7 @@ class ExolveExost {
         this.showError("Error from 'list': " + data.error);
       } else {
         this.renderList(data);
-        this.listStatusElt.innerHTML =
+        this.listStatusElt.textContent =
           'Last refreshed: ' + (new Date()).toLocaleString();
       }
     })
@@ -200,6 +200,7 @@ class ExolveExost {
       const a = document.createElement('a');
       a.href = item.url;
       a.target = '_blank';
+      a.rel = 'noopener noreferrer';
       a.textContent = item.id;
       tdId.appendChild(a);
       tr.appendChild(tdId);
@@ -341,7 +342,7 @@ class ExolveExost {
           this.uploadCallback(data);
         }
         this.fetchList();
-        this.uploadStatusElt.innerHTML = 'Uploaded at: ' +
+        this.uploadStatusElt.textContent = 'Uploaded at: ' +
           (new Date()).toLocaleString();
       }
     })
@@ -379,6 +380,46 @@ class ExolveExost {
   }
 
   /**
+   * Checks embedded HTML against the same safe formatting allowlist enforced
+   * by Exost server-side, preventing XSS when parsing untrusted local files.
+   */
+  hasUnsafeHtml(specs) {
+    if (/<!--|<!|<\?/i.test(specs)) {
+      return true;
+    }
+    if (/<\s*\/?\s*(script|iframe|object|embed|svg|math|form|input|button|textarea|select|body|html|head|meta|link|base|style|applet|template|noscript|frame|frameset)\b/i.test(specs)) {
+      return true;
+    }
+    const allowedTags = new Set([
+      'a', 'b', 'i', 'u', 's', 'em', 'strong', 'sub', 'sup', 'br', 'p',
+      'span', 'div', 'ul', 'ol', 'li', 'small', 'mark', 'del', 'ins',
+      'code', 'pre', 'blockquote', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'table', 'thead', 'tbody', 'tr', 'td', 'th', 'center', 'details',
+      'summary', 'img', 'font'
+    ]);
+    const tagRegex = /<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>/gs;
+    let match;
+    while ((match = tagRegex.exec(specs)) !== null) {
+      const tagName = match[2].toLowerCase();
+      const attrs = match[3] || '';
+      if (!allowedTags.has(tagName)) {
+        return true;
+      }
+      if (attrs !== '') {
+        if (/\bon[a-z]+\s*=/i.test(attrs)) return true;
+        if (/\b(srcdoc|formaction|xlink:href)\s*=/i.test(attrs)) return true;
+        if (/(?:javascript|vbscript)\s*:/i.test(attrs)) return true;
+        if (/data\s*:/i.test(attrs) &&
+            !/data\s*:\s*image\/(?:png|jpeg|jpg|gif|webp|avif);base64,/i.test(attrs)) {
+          return true;
+        }
+        if (/expression\s*\(|url\s*\(|@import/i.test(attrs)) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Pass puz as non-NULL if you already have it rendered.
    */
   setExolve(specs, puz=null) {
@@ -396,6 +437,10 @@ class ExolveExost {
     if (puz) {
       idFromPuz = puz.id;
     } else {
+      if (this.hasUnsafeHtml(dataSansEnd)) {
+        console.log('Crossword specs rejected: disallowed HTML found');
+        return false;
+      }
       if (!this.tempElt) {
         if (!this.tempEltId) {
           this.tempEltId = 'xst-temp-xlv-elt';
@@ -492,22 +537,22 @@ class ExolveExost {
     }
     const f = this.uploadFileElt.files[0];
     this.uploadData = '';
-    this.uploadStatusElt.innerHTML = 'Reading...';
+    this.uploadStatusElt.textContent = 'Reading...';
     if (!f) {
-      this.uploadStatusElt.innerHTML = '';
+      this.uploadStatusElt.textContent = '';
       return;
     }
     const fr = new FileReader(); 
     fr.onload = (e => { 
       if (this.setFromBuffer(fr.result)) {
-        this.uploadStatusElt.innerHTML = 'Ready to upload';
+        this.uploadStatusElt.textContent = 'Ready to upload';
       } else {
-        this.uploadStatusElt.innerHTML = 'Could not parse';
+        this.uploadStatusElt.textContent = 'Could not parse';
         this.uploadFileElt.value = '';
       }
     });
     fr.onerror = (() => {
-      this.uploadStatusElt.innerHTML = 'Failed to read file';
+      this.uploadStatusElt.textContent = 'Failed to read file';
       this.uploadFileElt.value = '';
     });
     this.uploadFileName = f.name;

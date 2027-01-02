@@ -132,7 +132,7 @@ function Exolve(puzzleSpec,
                 visTop=0,
                 maxDim=0,
                 notTemp=true) {
-  this.VERSION = 'Exolve v1.77, January 1, 2027';
+  this.VERSION = 'Exolve v1.77.1, January 1, 2027';
   this.id = '';
 
   /**
@@ -4940,8 +4940,8 @@ Exolve.prototype.setClueSolution = function(ci) {
     if (theClue.altsGroups) {
       solution =
         `<span class="xlv-clickable" title="${this.textLabels['alts.hover']}"
-           onclick="exolvePuzzles['${this.id}'].forceAlts([${
-           theClue.altsGroups.join(',')}], ${sg.bits})">${solution}</span>`;
+           data-alts-groups="${theClue.altsGroups.join(',')}"
+           data-alts-bits="${sg.bits}">${solution}</span>`;
     }
     decoratedSolutions.push(solution);
   }
@@ -8966,6 +8966,18 @@ Exolve.prototype.createListeners = function() {
   this.boundListeners['deactivator'] = this.deactivator.bind(this);
   this.boundListeners['prev'] = this.cnavPrev.bind(this);
   this.boundListeners['next'] = this.cnavNext.bind(this);
+  this.boundListeners['alts-click'] = (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-alts-groups]') : null;
+    if (!el || !this.frame.contains(el)) {
+      return;
+    }
+    const groupsStr = el.getAttribute('data-alts-groups');
+    const bitsStr = el.getAttribute('data-alts-bits');
+    if (groupsStr !== null && bitsStr !== null) {
+      const groups = groupsStr === '' ? [] : groupsStr.split(',').map(Number);
+      this.forceAlts(groups, Number(bitsStr));
+    }
+  };
   
   this.windowListeners = {};
   if (this.notTemp) {
@@ -8980,6 +8992,7 @@ Exolve.prototype.bindListeners = function() {
 
   // Listen for tab/shift-tab, ctrl-q/Q everywhere in the puzzle area.
   this.frame.addEventListener('keydown', this.boundListeners['key-down']);
+  this.frame.addEventListener('click', this.boundListeners['alts-click']);
 
   this.gridInput.addEventListener('input', this.boundListeners['grid-input']);
 
